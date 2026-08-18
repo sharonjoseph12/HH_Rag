@@ -27,6 +27,10 @@ class MultilingualEmbedder:
             
         print(f"Loading embedding model '{model_name}' on device '{self.device}'...")
         self.model = SentenceTransformer(model_name, device=self.device)
+        # FP16 halves GPU memory + ~2x throughput (critical on the 4GB 3050 Laptop GPU).
+        if self.device == "cuda" and config.EMBED_FP16 and torch.cuda.is_available():
+            self.model.half()
+            print(f"[embed] FP16 enabled on {self.device}")
 
     def encode_passages(self, passages: List[str], batch_size: int = 256, show_progress: bool = True) -> np.ndarray:
         """Encode corpus passages with 'passage: ' prefix and L2 normalization."""

@@ -22,6 +22,11 @@ class GuardrailFlags(BaseModel):
     grounding_overlap: float = 1.0
     declined: bool = False
     decline_reason_code: Optional[str] = None
+    # Neural Prompt-Guard shield (tiered escalation) telemetry
+    neural_guard_label: Optional[str] = None
+    neural_guard_score: float = 0.0
+    model_failed: bool = False
+    ipi_poisoned_chunks: int = 0
 
 
 class RetrievedChunk(BaseModel):
@@ -31,6 +36,7 @@ class RetrievedChunk(BaseModel):
     dense_score: float = 0.0
     bm25_score: float = 0.0
     rrf_score: float = 0.0
+    rerank_score: float = 0.0
     rank: int = 1
 
 
@@ -39,6 +45,8 @@ class QueryRequest(BaseModel):
     audio_bytes: Optional[bytes] = None
     audio_path: Optional[str] = None
     language_hint: Optional[str] = "hi"
+    enable_tts: bool = False  # Opt-in voice output (keeps benchmarks free of TTS latency)
+    generation_mode: Optional[str] = None  # Override: "hybrid", "extractive", "llm"
 
 
 class QueryResponse(BaseModel):
@@ -53,3 +61,9 @@ class QueryResponse(BaseModel):
     stage_timings: List[StageTiming] = Field(default_factory=list)
     total_latency_ms: float = 0.0
     retrieval_latency_ms: float = 0.0
+    # LLM generation metadata
+    generation_mode: str = "extractive"
+    llm_tokens_used: int = 0
+    # TTS voice output
+    audio_response_base64: Optional[str] = None
+    tts_latency_ms: float = 0.0

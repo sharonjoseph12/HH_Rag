@@ -36,7 +36,7 @@ def load_corpus(lang_code: str) -> list[dict]:
     return records
 
 
-def build_all_indexes(batch_size: int = 256):
+def build_all_indexes(batch_size: int = 512):
     start_total_t = time.perf_counter()
     embedder = get_embedder()
     faiss_mgr = get_index_manager()
@@ -50,6 +50,12 @@ def build_all_indexes(batch_size: int = 256):
     print("=======================================================")
     
     for lang in config.LANGUAGES:
+        idx_path = config.INDEX_DIR / f"passage_native_{lang}.faiss"
+        bm25_path = config.INDEX_DIR / f"bm25_{lang}.pkl"
+        if idx_path.exists() and bm25_path.exists():
+            print(f"[{lang.upper()}] Indexes already exist — skipping (re-run with --rebuild to force)")
+            continue
+
         lang_start_t = time.perf_counter()
         print(f"\n[{lang.upper()}] Loading corpus...")
         records = load_corpus(lang)
@@ -72,9 +78,12 @@ def build_all_indexes(batch_size: int = 256):
             strategy_name="passage_native"
         )
         
-        # Build BM25 Sparse Index
-        print(f"[{lang.upper()}] Building BM25 index...")
-        bm25_mgr.build_bm25_index(records=records, lang_code=lang)
+        # Build BM25 Sparse Index (skip if already built — supports parallel builds)
+        if (config.INDEX_DIR / f"bm25_{lang}.pkl").exists():
+            print(f"[{lang.upper()}] BM25 index already exists — skipping")
+        else:
+            print(f"[{lang.upper()}] Building BM25 index...")
+            bm25_mgr.build_bm25_index(records=records, lang_code=lang)
         
         elapsed_lang = time.perf_counter() - lang_start_t
         print(f"[{lang.upper()}] Completed in {elapsed_lang:.1f}s")

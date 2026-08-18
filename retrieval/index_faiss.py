@@ -18,11 +18,20 @@ if str(BASE_DIR) not in sys.path:
 import config
 
 
+def _enable_faiss_threads() -> None:
+    """HNSW graph construction is CPU-bound; parallelize across cores (default = 1)."""
+    try:
+        faiss.omp_set_num_threads(config.FAISS_BUILD_THREADS)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 class FAISSIndexManager:
     def __init__(self, index_dir: Path = config.INDEX_DIR):
         self.index_dir = index_dir
         self.indexes: Dict[str, faiss.Index] = {}
         self.metadata: Dict[str, List[Dict[str, Any]]] = {}
+        _enable_faiss_threads()
 
     def build_hnsw_index(
         self,

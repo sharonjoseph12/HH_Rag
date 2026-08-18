@@ -1,9 +1,10 @@
 """
-FastAPI Server for Voice-Enabled Multilingual Indic RAG.
+FastAPI Server — Voice-Enabled Multilingual Indic RAG with LLM & TTS.
 Endpoints:
-- POST /query: Full RAG pipeline (JSON / Audio / Text)
-- GET /health: Status & Index health
-- GET /benchmark: Latency profile & SLA validation
+- POST /query: Full RAG pipeline (Text / Audio → Answer + Voice)
+- GET /health: Status & system capabilities
+- GET /cache-stats: Semantic cache statistics
+- GET /: Command Center UI
 """
 
 import sys
@@ -21,11 +22,12 @@ if str(BASE_DIR) not in sys.path:
 import config
 from pipeline.orchestrator import get_orchestrator
 from pipeline.schemas import QueryRequest, QueryResponse
+from pipeline.cache import get_semantic_cache
 
 app = FastAPI(
-    title="HH Goa 2026 — Voice Indic RAG Command Center",
-    description="Sub-50ms Hybrid Multilingual RAG with Zero-Hallucination Deterministic Synthesis",
-    version="1.0.0"
+    title="VAANI — Voice Indic RAG Studio | HH Goa 2026",
+    description="Sub-50ms Hybrid Multilingual RAG with Groq LLM Synthesis, Cross-Encoder Reranking, Sarvam TTS Voice Output, and 4-Tier Cascaded Guardrails",
+    version="2.0.0"
 )
 
 app.add_middleware(
@@ -35,6 +37,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.on_event("startup")
+async def startup_event():
+    orchestrator = get_orchestrator()
+    _ = orchestrator.embedder.encode_queries("warmup query for model initialization")
 
 
 @app.get("/health")
@@ -47,17 +55,30 @@ def health_check():
         "status": "healthy" if indexes_ready else "degraded",
         "active_languages": config.LANGUAGES,
         "indexes_loaded": indexes_ready,
-        "model": config.EMBEDDING_MODEL_NAME,
+        "embedding_model": config.EMBEDDING_MODEL_NAME,
+        "reranker_model": config.CROSS_ENCODER_MODEL if config.RERANKER_ENABLED else "disabled",
+        "generation_mode": config.GENERATION_MODE,
+        "llm_model": config.GROQ_MODEL if config.LLM_ENABLED else "disabled",
+        "tts_enabled": config.TTS_ENABLED,
+        "tts_model": config.SARVAM_TTS_MODEL if config.TTS_ENABLED else "disabled",
         "max_retrieval_budget_ms": config.MAX_RETRIEVAL_LATENCY_MS,
         "max_pipeline_budget_ms": config.MAX_PIPELINE_LATENCY_MS,
     }
+
+
+@app.get("/cache-stats")
+def cache_stats():
+    cache = get_semantic_cache()
+    return cache.get_stats()
 
 
 @app.post("/query", response_model=QueryResponse)
 async def process_query(
     text: Optional[str] = Form(None),
     language_hint: Optional[str] = Form("hi"),
-    audio: Optional[UploadFile] = File(None)
+    audio: Optional[UploadFile] = File(None),
+    enable_tts: Optional[str] = Form("true"),
+    generation_mode: Optional[str] = Form(None),
 ):
     orchestrator = get_orchestrator()
     audio_bytes = None
@@ -67,11 +88,20 @@ async def process_query(
     req = QueryRequest(
         text=text,
         audio_bytes=audio_bytes,
-        language_hint=language_hint
+        language_hint=language_hint,
+        enable_tts=enable_tts.lower() in ("true", "1", "yes") if enable_tts else True,
+        generation_mode=generation_mode,
     )
-    
+
     response = await orchestrator.execute(req)
     return response
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🌴</text></svg>'
+    from fastapi.responses import Response
+    return Response(content=svg, media_type="image/svg+xml")
 
 
 @app.get("/", response_class=HTMLResponse)

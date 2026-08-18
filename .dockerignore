@@ -1,0 +1,13 @@
+.git
+__pycache__
+*.pyc
+.env
+venv/
+.ipynb_checkpoints/
+.DS_Store
+*.log
+data/raw/
+data/processed/*.parquet
+benchmark/results/
+.agents/
+.gemini/

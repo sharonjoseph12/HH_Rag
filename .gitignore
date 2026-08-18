@@ -4,8 +4,15 @@ __pycache__/
 *.pyc
 data/raw/
 data/processed/*.parquet
-data/indexes/*.faiss
-data/indexes/*.npz
 .ipynb_checkpoints/
 .DS_Store
 *.log
+.agents/
+.gemini/
+# Heavy data artifacts (built locally, hosted on the HF Space)
+data/corpus_*.jsonl
+data/queries_*.jsonl
+data/indexes/
+data/onnx_models/
+*.faiss
+*.pkl

@@ -25,13 +25,14 @@ for d in [DATA_DIR, RAW_DATA_DIR, PROCESSED_DATA_DIR, INDEX_DIR, BENCHMARK_RESUL
 # ==========================================
 # 2. ACTIVE LANGUAGES & REGISTRY
 # ==========================================
-LANGUAGES = ["en", "hi", "mr"]
+LANGUAGES = [
+    "en", "hi", "mr", "bn", "gu", "kn", "ml", "ne", "or", "pa", "sa", "ta", "te", "ur", "as",
+]
 
 SUPPORTED_LANGUAGE_REGISTRY = {
     "en": {"name": "English", "script": "Latn", "hf_config": "english", "sarvam_code": "en-IN"},
     "hi": {"name": "Hindi", "script": "Deva", "hf_config": "hindi", "sarvam_code": "hi-IN"},
     "mr": {"name": "Marathi", "script": "Deva", "hf_config": "marathi", "sarvam_code": "mr-IN"},
-    # Extensible Indic languages
     "bn": {"name": "Bengali", "script": "Beng", "hf_config": "bengali", "sarvam_code": "bn-IN"},
     "gu": {"name": "Gujarati", "script": "Gujr", "hf_config": "gujarati", "sarvam_code": "gu-IN"},
     "kn": {"name": "Kannada", "script": "Knda", "hf_config": "kannada", "sarvam_code": "kn-IN"},
@@ -41,6 +42,9 @@ SUPPORTED_LANGUAGE_REGISTRY = {
     "ta": {"name": "Tamil", "script": "Taml", "hf_config": "tamil", "sarvam_code": "ta-IN"},
     "te": {"name": "Telugu", "script": "Telu", "hf_config": "telugu", "sarvam_code": "te-IN"},
     "ur": {"name": "Urdu", "script": "Arab", "hf_config": "urdu", "sarvam_code": "ur-IN"},
+    "as": {"name": "Assamese", "script": "Beng", "hf_config": "assamese", "sarvam_code": "as-IN"},
+    "ne": {"name": "Nepali", "script": "Deva", "hf_config": "nepali", "sarvam_code": "ne-IN"},
+    "sa": {"name": "Sanskrit", "script": "Deva", "hf_config": "sanskrit", "sarvam_code": "sa-IN"},
 }
 
 def get_language_info(lang_code: str) -> dict:
@@ -55,22 +59,53 @@ def get_language_info(lang_code: str) -> dict:
 TARGET_CORPUS_SIZE = 50000
 EMBEDDING_MODEL_NAME = "intfloat/multilingual-e5-small"
 EMBEDDING_DIM = 384
+EMBED_FP16 = os.getenv("EMBED_FP16", "1") == "1"
 FAISS_HNSW_M = 32
 FAISS_HNSW_EF_SEARCH = 64
+FAISS_BUILD_THREADS = int(os.getenv("FAISS_BUILD_THREADS", 12))
 RRF_K = 60
 TOP_K_RETRIEVAL = 5
 
 # ==========================================
-# 4. LATENCY BUDGETS (ms)
+# 4. CROSS-ENCODER RERANKER
 # ==========================================
-MAX_RETRIEVAL_LATENCY_MS = 50.0
-MAX_PIPELINE_LATENCY_MS = 200.0
+CROSS_ENCODER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+CROSS_ENCODER_TOP_K = 3  # Rerank top-K after RRF fusion
+# Disabled by default: the cross-encoder costs 10-80ms/query and breaks the sub-50ms
+# pipeline SLA. Hybrid RRF + relevance gate already deliver strong ranking. Opt-in via env.
+RERANKER_ENABLED = os.getenv("RERANKER_ENABLED", "0") == "1"
 
 # ==========================================
-# 5. STT & API KEYS
+# 5. LATENCY BUDGETS (ms)
+# ==========================================
+MAX_RETRIEVAL_LATENCY_MS = 50.0
+MAX_PIPELINE_LATENCY_MS = 500.0  # Increased to accommodate LLM synthesis
+
+# ==========================================
+# 6. STT & TTS CONFIG
 # ==========================================
 SARVAM_API_KEY = os.getenv("SARVAM_API_KEY", "")
 HF_TOKEN = os.getenv("HF_TOKEN", "")
 SARVAM_STT_MODEL = "saaras:v3"
 SARVAM_STT_FALLBACK_MODEL = "saarika:v2.5"
 SARVAM_STT_MAX_RETRIES = 2
+SARVAM_TTS_MODEL = "bulbul:v3"
+SARVAM_TTS_SPEAKER = "shubh"
+TTS_ENABLED = True
+
+# ==========================================
+# 7. GROQ LLM CONFIG
+# ==========================================
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_MODEL = "llama-3.1-8b-instant"
+GROQ_MAX_TOKENS = 256
+GROQ_TEMPERATURE = 0.1  # Low temp for grounded factual answers
+LLM_ENABLED = bool(GROQ_API_KEY)  # Auto-enable if key present
+
+# ==========================================
+# 8. GENERATION MODE
+# ==========================================
+# "hybrid" = LLM primary + TextRank fallback
+# "extractive" = TextRank only (zero hallucination)
+# "llm" = LLM only
+GENERATION_MODE = "hybrid" if LLM_ENABLED else "extractive"

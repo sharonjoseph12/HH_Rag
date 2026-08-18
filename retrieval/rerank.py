@@ -103,20 +103,35 @@ class HybridBM25Index:
         self.index_dir = index_dir
         self.fast_bm25_models: Dict[str, FastInvertedBM25] = {}
 
+    def build_bm25_index(self, records: List[Dict[str, Any]], lang_code: str) -> str:
+        """Fits a FastInvertedBM25 and persists the fully-fitted model (fast reload)."""
+        print(f"[{lang_code.upper()}] Fitting BM25 over {len(records):,} records...")
+        fast_bm25 = FastInvertedBM25()
+        fast_bm25.fit(records)
+
+        idx_path = self.index_dir / f"bm25_{lang_code}.pkl"
+        with open(idx_path, "wb") as f:
+            pickle.dump(fast_bm25, f, protocol=pickle.HIGHEST_PROTOCOL)
+        print(f"[{lang_code.upper()}] Saved BM25 model -> {idx_path} ({idx_path.stat().st_size / (1024*1024):.1f} MB)")
+        return str(idx_path)
+
     def load_bm25(self, lang_code: str) -> bool:
         if lang_code in self.fast_bm25_models:
             return True
-            
+
         idx_path = self.index_dir / f"bm25_{lang_code}.pkl"
         if not idx_path.exists():
             return False
-            
+
         with open(idx_path, "rb") as f:
-            data = pickle.load(f)
-            records = data.get("records", [])
-            
-        fast_bm25 = FastInvertedBM25()
-        fast_bm25.fit(records)
+            fast_bm25 = pickle.load(f)
+
+        if not isinstance(fast_bm25, FastInvertedBM25):
+            # Backward-compat: old pickles stored only records — rebuild once.
+            records = fast_bm25.get("records", [])
+            fast_bm25 = FastInvertedBM25()
+            fast_bm25.fit(records)
+
         self.fast_bm25_models[lang_code] = fast_bm25
         return True
 
