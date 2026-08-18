@@ -26,8 +26,8 @@ class SarvamSTTClient:
 
     def transcribe(
         self,
-        audio_path: Union_Path = None,
-        audio_bytes: bytes = None,
+        audio_path: Optional[str] = None,
+        audio_bytes: Optional[bytes] = None,
         language_code: str = "hi-IN",
         model: str = config.SARVAM_STT_MODEL,
         max_retries: int = config.SARVAM_STT_MAX_RETRIES

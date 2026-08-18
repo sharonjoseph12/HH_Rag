@@ -276,14 +276,14 @@ class RAGOrchestrator:
             extract_top_salient_sentences,
             query=query_text,
             retrieved_chunks=fused_hits,
-            embedder=self.embedder,
+            embedder=None,
             max_sentences=2
         )
         timings.append(StageTiming(
             stage="textrank_context_synthesis",
             ms=round((time.perf_counter() - t_gen) * 1000, 2),
             success=True,
-            details="TextRank Eigenvector Centrality (<10ms)"
+            details="TextRank Eigenvector Centrality (<2ms)"
         ))
 
         # -------------------------------------------------------------
