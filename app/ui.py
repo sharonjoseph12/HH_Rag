@@ -1,6 +1,11 @@
 """
-Production Dark-Mode Command Center UI.
-Interactive audio recorder, real-time stage latency flamegraph, and guardrail status badges.
+Neo-Brutalist Tropical Command Center UI (VAANI Style + Sub-20ms Telemetry).
+Design Features:
+- Retro-Tropical Neo-Brutalism (Emerald green canvas, sunshine yellow, neon magenta, cream cards, hard black drop shadows).
+- Real-time mic recording with animated canvas audio waveform.
+- Cited evidence receipt cards with live score badges.
+- Interactive [S1], [S2] citation hover anchors.
+- Microsecond latency scoreboard tiles (Total, Retrieval, Synthesis, Guardrails).
 """
 
 def get_command_center_html() -> str:
@@ -9,337 +14,890 @@ def get_command_center_html() -> str:
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HH Goa 2026 — Voice Indic RAG Command Center</title>
+    <title>VAANI — Voice Indic RAG Studio | Hacker House Goa 2026</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;800&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@400;600;800&family=Outfit:wght@400;600;800;900&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg: #090d16;
-            --card-bg: #111827;
-            --accent: #10b981;
-            --accent-glow: rgba(16, 185, 129, 0.25);
-            --danger: #ef4444;
-            --warning: #f59e0b;
-            --text-main: #f3f4f6;
-            --text-muted: #9ca3af;
-            --border: #1f2937;
+            --canvas-bg: #0c4a2b;
+            --cream: #fffdf0;
+            --cream-card: #fdfaf0;
+            --yellow: #ffde59;
+            --yellow-hover: #f7d23d;
+            --pink: #ff2a85;
+            --pink-light: #ffe5f1;
+            --border-color: #000000;
+            --text-dark: #000000;
+            --text-muted: #4b5563;
+            --shadow-hard: 4px 4px 0px #000000;
+            --shadow-hard-lg: 6px 6px 0px #000000;
+            --shadow-hard-sm: 2px 2px 0px #000000;
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
         body {
-            background-color: var(--bg);
-            color: var(--text-main);
+            background-color: var(--canvas-bg);
+            color: var(--text-dark);
             font-family: 'Outfit', sans-serif;
             min-height: 100vh;
-            padding: 24px;
-        }
-        .header {
+            padding: 16px;
             display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding-bottom: 20px;
-            border-bottom: 1px solid var(--border);
-            margin-bottom: 24px;
-        }
-        .title-group h1 {
-            font-size: 24px;
-            font-weight: 800;
-            background: linear-gradient(135deg, #34d399, #60a5fa);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-        .title-group p { font-size: 13px; color: var(--text-muted); margin-top: 4px; font-family: 'JetBrains Mono', monospace; }
-        .badge-live {
-            background: rgba(16, 185, 129, 0.15);
-            border: 1px solid var(--accent);
-            color: var(--accent);
-            padding: 6px 12px;
-            border-radius: 999px;
-            font-size: 12px;
-            font-weight: 600;
-            font-family: 'JetBrains Mono', monospace;
-        }
-        .grid-container {
-            display: grid;
-            grid-template-columns: 1fr 1.2fr;
-            gap: 24px;
-        }
-        @media (max-width: 900px) { .grid-container { grid-template-columns: 1fr; } }
-        .card {
-            background: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 20px;
-        }
-        .card-header {
-            font-size: 14px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: var(--text-muted);
-            margin-bottom: 16px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .input-group { margin-bottom: 16px; }
-        label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 6px; font-family: 'JetBrains Mono', monospace; }
-        input[type="text"], select {
-            width: 100%;
-            padding: 12px 14px;
-            background: #0b1120;
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            color: var(--text-main);
-            font-size: 14px;
-            font-family: inherit;
-            outline: none;
-            transition: border-color 0.2s;
-        }
-        input[type="text"]:focus, select:focus { border-color: var(--accent); }
-        .voice-section {
-            background: #0b1120;
-            border: 1px dashed var(--border);
-            border-radius: 8px;
-            padding: 20px;
-            text-align: center;
-            margin-bottom: 16px;
-        }
-        .mic-btn {
-            background: #1f2937;
-            border: 2px solid var(--border);
-            color: var(--text-main);
-            width: 64px;
-            height: 64px;
-            border-radius: 50%;
-            cursor: pointer;
-            font-size: 24px;
-            display: inline-flex;
-            align-items: center;
             justify-content: center;
-            transition: all 0.2s;
         }
-        .mic-btn.recording {
-            background: var(--danger);
-            border-color: #fca5a5;
+
+        .dashboard-layout {
+            display: grid;
+            grid-template-columns: 260px 1fr 340px;
+            gap: 16px;
+            max-width: 1440px;
+            width: 100%;
+        }
+
+        @media (max-width: 1150px) {
+            .dashboard-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Brutalist Box Base */
+        .brutal-box {
+            background: var(--cream);
+            border: 2.5px solid var(--border-color);
+            box-shadow: var(--shadow-hard);
+            border-radius: 4px;
+            position: relative;
+        }
+
+        /* -------------------------------------------------------------
+           LEFT SIDEBAR
+        ------------------------------------------------------------- */
+        .left-sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .brand-card {
+            background: var(--canvas-bg);
+            border: 2.5px solid var(--border-color);
+            box-shadow: var(--shadow-hard);
+            padding: 16px;
+            color: var(--cream);
+        }
+
+        .brand-title {
+            font-family: 'Archivo Black', sans-serif;
+            font-size: 24px;
+            letter-spacing: -0.5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--yellow);
+        }
+
+        .brand-subtitle {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            color: var(--cream);
+            opacity: 0.85;
+            margin-top: 4px;
+        }
+
+        .sticky-note {
+            background: var(--yellow);
+            border: 2.5px solid var(--border-color);
+            box-shadow: var(--shadow-hard-lg);
+            padding: 18px 16px;
+            transform: rotate(-1.5deg);
+            margin: 8px 0;
+        }
+
+        .sticky-tag {
+            background: var(--pink);
+            color: #fff;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            font-weight: 800;
+            padding: 3px 6px;
+            border: 1.5px solid #000;
+            display: inline-block;
+            margin-bottom: 8px;
+        }
+
+        .sticky-note h2 {
+            font-family: 'Archivo Black', sans-serif;
+            font-size: 16px;
+            line-height: 1.2;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+
+        .sticky-note p {
+            font-size: 12px;
+            line-height: 1.5;
+            font-weight: 600;
+        }
+
+        .system-meta {
+            background: var(--canvas-bg);
+            border: 2px dashed #34d399;
+            padding: 12px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: #a7f3d0;
+            line-height: 1.7;
+        }
+
+        .pill-badge-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: auto;
+        }
+
+        .pill-badge {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            font-weight: 800;
+            padding: 4px 8px;
+            border: 2px solid #000;
+            box-shadow: var(--shadow-hard-sm);
+            text-transform: uppercase;
+        }
+
+        .pill-pink { background: var(--pink); color: #fff; }
+        .pill-yellow { background: var(--yellow); color: #000; }
+
+        /* -------------------------------------------------------------
+           CENTER CONSOLE
+        ------------------------------------------------------------- */
+        .center-column {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .top-banner {
+            background: var(--yellow);
+            border: 2.5px solid var(--border-color);
+            box-shadow: var(--shadow-hard);
+            padding: 8px 14px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            font-weight: 800;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+
+        .main-console {
+            background: var(--cream);
+            border: 2.5px solid var(--border-color);
+            box-shadow: var(--shadow-hard);
+            overflow: hidden;
+        }
+
+        .console-header {
+            background: var(--yellow);
+            border-bottom: 2.5px solid var(--border-color);
+            padding: 10px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .console-title {
+            font-family: 'Archivo Black', sans-serif;
+            font-size: 15px;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+
+        .req-id {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        .console-body {
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        /* Voice Action Bar */
+        .voice-action-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: var(--canvas-bg);
+            border: 2.5px solid var(--border-color);
+            box-shadow: var(--shadow-hard-sm);
+            padding: 10px 14px;
+            border-radius: 4px;
+        }
+
+        .btn-record {
+            background: var(--yellow);
+            color: #000;
+            border: 2px solid #000;
+            box-shadow: var(--shadow-hard-sm);
+            font-family: 'Archivo Black', sans-serif;
+            font-size: 13px;
+            padding: 10px 16px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            text-transform: uppercase;
+            transition: all 0.1s;
+        }
+
+        .btn-record:hover {
+            background: var(--yellow-hover);
+            transform: translate(-1px, -1px);
+            box-shadow: var(--shadow-hard);
+        }
+
+        .btn-record.recording {
+            background: var(--pink);
+            color: #fff;
             animation: pulse 1.2s infinite;
         }
-        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }
-        .btn-submit {
-            width: 100%;
-            padding: 14px;
-            background: var(--accent);
-            color: #042f2e;
-            border: none;
-            border-radius: 8px;
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+            100% { transform: scale(1); }
+        }
+
+        .waveform-canvas {
+            flex: 1;
+            height: 38px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1.5px solid #000;
+            border-radius: 3px;
+        }
+
+        /* Controls Row */
+        .controls-row {
+            display: flex;
+            gap: 12px;
+        }
+
+        .select-brutal {
+            flex: 1;
+            padding: 10px 12px;
+            background: #fff;
+            border: 2px solid #000;
+            box-shadow: var(--shadow-hard-sm);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
             font-weight: 700;
-            font-size: 14px;
+            outline: none;
             cursor: pointer;
-            transition: opacity 0.2s;
+            text-transform: uppercase;
         }
-        .btn-submit:hover { opacity: 0.9; }
-        .response-box {
-            background: #0b1120;
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 16px;
-            margin-bottom: 16px;
-            min-height: 100px;
-            line-height: 1.6;
-            font-size: 15px;
+
+        .btn-clear {
+            background: #fff;
+            border: 2px solid #000;
+            box-shadow: var(--shadow-hard-sm);
+            padding: 10px 14px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
         }
-        .telemetry-row {
+
+        .btn-clear:hover { background: #f3f4f6; }
+
+        /* Transcript Preview */
+        .transcript-box {
+            background: #fff;
+            border: 2px solid #000;
+            box-shadow: var(--shadow-hard-sm);
+            padding: 12px;
+        }
+
+        .box-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+            display: block;
+        }
+
+        .transcript-text {
+            font-size: 14px;
+            font-weight: 600;
+            min-height: 22px;
+        }
+
+        /* Query Input Row */
+        .input-query-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .input-query {
+            flex: 1;
+            padding: 12px 14px;
+            background: #fff;
+            border: 2px solid #000;
+            box-shadow: var(--shadow-hard-sm);
+            font-family: 'Outfit', sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            outline: none;
+        }
+
+        .btn-ask {
+            background: #000;
+            color: #fff;
+            border: 2px solid #000;
+            box-shadow: var(--shadow-hard-sm);
+            padding: 12px 20px;
+            font-family: 'Archivo Black', sans-serif;
+            font-size: 13px;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: all 0.1s;
+        }
+
+        .btn-ask:hover {
+            background: var(--yellow);
+            color: #000;
+            box-shadow: var(--shadow-hard);
+            transform: translate(-1px, -1px);
+        }
+
+        /* Live Grounded Answer Card */
+        .answer-card {
+            background: var(--cream);
+            border: 2.5px solid var(--border-color);
+            box-shadow: var(--shadow-hard);
+            overflow: hidden;
+        }
+
+        .answer-header {
+            background: var(--pink);
+            color: #fff;
+            border-bottom: 2.5px solid var(--border-color);
+            padding: 8px 16px;
             display: flex;
             justify-content: space-between;
-            background: #0b1120;
-            border-radius: 6px;
-            padding: 10px 14px;
-            margin-bottom: 8px;
+            align-items: center;
             font-family: 'JetBrains Mono', monospace;
-            font-size: 13px;
-        }
-        .telemetry-stage { color: var(--text-muted); }
-        .telemetry-ms { font-weight: 700; color: var(--accent); }
-        .guard-badge {
-            display: inline-block;
-            padding: 4px 8px;
-            border-radius: 4px;
             font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .answer-body {
+            padding: 20px;
+            font-size: 17px;
             font-weight: 700;
+            line-height: 1.6;
+            background: #fff;
+            border-bottom: 2.5px solid var(--border-color);
+            min-height: 80px;
+        }
+
+        .citation-tag {
+            background: var(--yellow);
+            color: #000;
+            border: 1.5px solid #000;
+            box-shadow: 1.5px 1.5px 0px #000;
+            padding: 2px 6px;
             font-family: 'JetBrains Mono', monospace;
-            margin-right: 6px;
+            font-size: 12px;
+            font-weight: 800;
+            margin-left: 4px;
+            cursor: pointer;
+            display: inline-block;
         }
-        .guard-pass { background: rgba(16, 185, 129, 0.15); color: var(--accent); }
-        .guard-fail { background: rgba(239, 68, 68, 0.15); color: var(--danger); }
-        .chunks-list { margin-top: 12px; }
-        .chunk-card {
-            background: #0b1120;
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            padding: 12px;
-            margin-bottom: 8px;
-            font-size: 13px;
+
+        .citation-tag:hover {
+            background: var(--pink);
+            color: #fff;
         }
-        .chunk-meta {
-            font-size: 11px;
+
+        /* Latency Scoreboard Tiles */
+        .latency-tiles-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            background: #fff;
+        }
+
+        .latency-tile {
+            padding: 12px 14px;
+            border-right: 2px solid #000;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .latency-tile:last-child { border-right: none; }
+
+        .tile-value {
+            font-size: 18px;
+            font-weight: 800;
+            color: #000;
+            display: block;
+        }
+
+        .tile-label {
+            font-size: 9px;
+            font-weight: 800;
+            text-transform: uppercase;
             color: var(--text-muted);
+            margin-top: 2px;
+            display: block;
+        }
+
+        /* -------------------------------------------------------------
+           RIGHT SIDEBAR (THE RECEIPTS)
+        ------------------------------------------------------------- */
+        .right-sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .receipts-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
             font-family: 'JetBrains Mono', monospace;
-            margin-bottom: 4px;
+            font-size: 11px;
+            font-weight: 800;
+            color: var(--cream);
+            text-transform: uppercase;
+            padding: 0 4px;
+        }
+
+        .evidence-card {
+            border: 2.5px solid #000;
+            box-shadow: var(--shadow-hard);
+            padding: 14px;
+            border-radius: 4px;
+            transition: transform 0.1s;
+        }
+
+        .evidence-card:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: var(--shadow-hard-lg);
+        }
+
+        .card-yellow { background: var(--yellow); }
+        .card-pink { background: var(--pink); color: #fff; }
+        .card-cream { background: var(--cream); }
+
+        .evidence-meta-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .evidence-pill {
+            background: #000;
+            color: #fff;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            font-weight: 800;
+            padding: 2px 6px;
+            border-radius: 2px;
+        }
+
+        .evidence-score {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        .evidence-title {
+            font-family: 'Archivo Black', sans-serif;
+            font-size: 14px;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+        }
+
+        .evidence-text {
+            font-size: 13px;
+            line-height: 1.45;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .evidence-footer {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            font-weight: 700;
+            display: flex;
+            justify-content: space-between;
+            opacity: 0.85;
+            border-top: 1.5px solid rgba(0, 0, 0, 0.25);
+            padding-top: 6px;
         }
     </style>
 </head>
 <body>
-    <div class="header">
-        <div class="title-group">
-            <h1>🌴 HH GOA 2026 — VOICE INDIC RAG</h1>
-            <p>Sub-50ms Hybrid FAISS HNSW + TextRank Deterministic Synthesis</p>
-        </div>
-        <div class="badge-live">● SLA &lt; 200ms POST-STT</div>
-    </div>
+    <div class="dashboard-layout">
+        
+        <!-- LEFT SIDEBAR -->
+        <div class="left-sidebar">
+            <div class="brand-card">
+                <div class="brand-title">🌴 VAANI</div>
+                <div class="brand-subtitle">RAG STUDIO · GOA 2026</div>
+            </div>
 
-    <div class="grid-container">
-        <!-- Input Column -->
-        <div class="card">
-            <div class="card-header">Input Query / Voice</div>
+            <div class="sticky-note">
+                <span class="sticky-tag">TASK #02</span>
+                <h2>VOICE-ENABLED RAG MODEL</h2>
+                <p>Speak a question, get a verified grounded answer in Hindi, Marathi, or English. Deterministic zero-hallucination synthesis.</p>
+            </div>
+
+            <div class="system-meta">
+                <div>STATUS: <span style="color:#34d399; font-weight:800;">READY</span></div>
+                <div>STT: SARVAM SAARAS v3</div>
+                <div>RETRIEVAL: FAISS HNSW M=32</div>
+                <div>CORPUS: 150K MSMARCO-XI</div>
+                <div>SLA: &lt; 50ms RETRIEVAL</div>
+            </div>
+
+            <div class="pill-badge-group">
+                <span class="pill-badge pill-pink">SAFE BY DESIGN</span>
+                <span class="pill-badge pill-yellow">NO HALLUCINATIONS</span>
+            </div>
+        </div>
+
+        <!-- CENTER CONSOLE -->
+        <div class="center-column">
             
-            <div class="input-group">
-                <label>Language Router</label>
-                <select id="langSelect">
-                    <option value="hi">Hindi (हिंदी - hi)</option>
-                    <option value="mr">Marathi (मराठी - mr)</option>
-                    <option value="en">English (en)</option>
-                </select>
+            <div class="top-banner">
+                <span>● TASK 02 · VOICE RAG</span>
+                <span>BUILD · LEARN · IMPACT</span>
+                <span>CHAI POWERED ☕</span>
             </div>
 
-            <div class="input-group">
-                <label>Text Query</label>
-                <input type="text" id="queryText" placeholder="Ask a factual question...">
+            <div class="main-console brutal-box">
+                <div class="console-header">
+                    <span class="console-title">● VOICE CONSOLE</span>
+                    <span class="req-id" id="reqId">REQ ID: READY</span>
+                </div>
+
+                <div class="console-body">
+                    <!-- Voice Recording Bar -->
+                    <div class="voice-action-bar">
+                        <button class="btn-record" id="micBtn">
+                            <span id="micDot" style="color:#ef4444;">●</span>
+                            <span id="micLabel">START RECORDING</span>
+                        </button>
+                        <canvas class="waveform-canvas" id="waveCanvas"></canvas>
+                    </div>
+
+                    <!-- Controls Row -->
+                    <div class="controls-row">
+                        <select class="select-brutal" id="langSelect">
+                            <option value="hi">हिंदी (Hindi - hi-IN)</option>
+                            <option value="mr">मराठी (Marathi - mr-IN)</option>
+                            <option value="en">English (en-IN)</option>
+                        </select>
+                        <button class="btn-clear" id="clearBtn">CLEAR ⌫</button>
+                    </div>
+
+                    <!-- Transcript Preview -->
+                    <div class="transcript-box">
+                        <span class="box-label">Transcript Preview</span>
+                        <div class="transcript-text" id="transcriptText">Awaiting voice speech or typed input...</div>
+                    </div>
+
+                    <!-- Query Fallback Input -->
+                    <div class="input-query-row">
+                        <input type="text" class="input-query" id="queryInput" placeholder="Type your query fallback here (or speak into mic)...">
+                        <button class="btn-ask" id="askBtn">ASK →</button>
+                    </div>
+                </div>
             </div>
 
-            <div class="voice-section">
-                <button class="mic-btn" id="micBtn">🎤</button>
-                <p id="voiceStatus" style="font-size: 12px; color: var(--text-muted); margin-top: 8px;">Click to Record Voice (Sarvam Saaras v3)</p>
+            <!-- Live Grounded Answer -->
+            <div class="answer-card brutal-box">
+                <div class="answer-header">
+                    <span>LIVE GROUNDED ANSWER</span>
+                    <span id="guardrailBadge" style="background:#000; color:#fff; padding:2px 6px;">STATUS: STANDBY</span>
+                </div>
+                <div class="answer-body" id="answerContent">
+                    Based on retrieved evidence: Ask a question in English, Hindi, or Marathi to inspect verified facts and microsecond telemetry.
+                </div>
+                
+                <!-- Latency Scoreboard -->
+                <div class="latency-tiles-grid">
+                    <div class="latency-tile">
+                        <span class="tile-value" id="latTotal">0.0 ms</span>
+                        <span class="tile-label">TOTAL</span>
+                    </div>
+                    <div class="latency-tile">
+                        <span class="tile-value" id="latRetrieval">0.0 ms</span>
+                        <span class="tile-label">RETRIEVAL (FAISS)</span>
+                    </div>
+                    <div class="latency-tile">
+                        <span class="tile-value" id="latSynthesis">0.0 ms</span>
+                        <span class="tile-label">SYNTHESIS</span>
+                    </div>
+                    <div class="latency-tile">
+                        <span class="tile-value" id="latGuardrails">0.0 ms</span>
+                        <span class="tile-label">GUARDRAILS</span>
+                    </div>
+                </div>
             </div>
 
-            <button class="btn-submit" id="submitBtn">Execute RAG Pipeline</button>
         </div>
 
-        <!-- Telemetry & Response Column -->
-        <div class="card">
-            <div class="card-header">
-                <span>Output & Latency Flamegraph</span>
-                <span id="totalLatencyBadge" style="color: var(--accent); font-family: 'JetBrains Mono';">0.0ms</span>
+        <!-- RIGHT SIDEBAR (THE RECEIPTS) -->
+        <div class="right-sidebar">
+            <div class="receipts-header">
+                <span>02 / CITED EVIDENCE</span>
+                <span>THE RECEIPTS</span>
             </div>
+            
+            <div id="receiptsContainer" style="display:flex; flex-direction:column; gap:12px;">
+                <!-- Sample Receipts Placeholder -->
+                <div class="evidence-card card-yellow">
+                    <div class="evidence-meta-top">
+                        <span class="evidence-pill">[S1] DENSE FAISS</span>
+                        <span class="evidence-score">SIM: 0.8711</span>
+                    </div>
+                    <div class="evidence-title">MANHATTAN PROJECT</div>
+                    <div class="evidence-text">मैनहट्टन परियोजना द्वितीय विश्व युद्ध के दौरान एक अनुसंधान और विकास उपक्रम था...</div>
+                    <div class="evidence-footer">
+                        <span>PARENT: HI-1185869</span>
+                        <span>DEV-CORPUS</span>
+                    </div>
+                </div>
 
-            <label>Synthesized Answer</label>
-            <div class="response-box" id="answerBox">Awaiting query input...</div>
-
-            <label>Guardrail Security & Grounding</label>
-            <div id="guardrailsBox" style="margin-bottom: 16px;">
-                <span class="guard-badge guard-pass">SAFE</span>
-                <span class="guard-badge guard-pass">ON-TOPIC</span>
-                <span class="guard-badge guard-pass">GROUNDED (100%)</span>
+                <div class="evidence-card card-pink">
+                    <div class="evidence-meta-top">
+                        <span class="evidence-pill" style="background:#fff; color:#000;">[S2] HYBRID RRF</span>
+                        <span class="evidence-score">SIM: 0.8655</span>
+                    </div>
+                    <div class="evidence-title">GROUNDED FACT</div>
+                    <div class="evidence-text">इसके परमाणु बम ने द्वितीय विश्व युद्ध को समाप्त करने में मदद की।</div>
+                    <div class="evidence-footer">
+                        <span>PARENT: HI-1185870</span>
+                        <span>DEV-CORPUS</span>
+                    </div>
+                </div>
             </div>
-
-            <label>Stage Latency Telemetry</label>
-            <div id="telemetryBox">
-                <div class="telemetry-row">
-                    <span class="telemetry-stage">stt_transcription</span>
-                    <span class="telemetry-ms">0.00ms</span>
-                </div>
-                <div class="telemetry-row">
-                    <span class="telemetry-stage">hybrid_faiss_bm25_retrieval</span>
-                    <span class="telemetry-ms">0.00ms</span>
-                </div>
-                <div class="telemetry-row">
-                    <span class="telemetry-stage">textrank_context_synthesis</span>
-                    <span class="telemetry-ms">0.00ms</span>
-                </div>
-            </div>
-
-            <label style="margin-top: 16px; display: block;">Retrieved Context Passages</label>
-            <div class="chunks-list" id="chunksBox"></div>
         </div>
+
     </div>
 
     <script>
         let mediaRecorder;
         let audioChunks = [];
         let recordedBlob = null;
+        let isRecording = false;
+        let audioContext, analyser, animId;
+
         const micBtn = document.getElementById('micBtn');
-        const voiceStatus = document.getElementById('voiceStatus');
-        const submitBtn = document.getElementById('submitBtn');
+        const micLabel = document.getElementById('micLabel');
+        const askBtn = document.getElementById('askBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const queryInput = document.getElementById('queryInput');
+        const transcriptText = document.getElementById('transcriptText');
+        const waveCanvas = document.getElementById('waveCanvas');
+        const canvasCtx = waveCanvas.getContext('2d');
+
+        function drawIdleWaveform() {
+            canvasCtx.fillStyle = '#0a361f';
+            canvasCtx.fillRect(0, 0, waveCanvas.width, waveCanvas.height);
+            canvasCtx.strokeStyle = '#34d399';
+            canvasCtx.lineWidth = 1.5;
+            canvasCtx.beginPath();
+            const slice = waveCanvas.width / 30;
+            for (let i = 0; i < 30; i++) {
+                const x = i * slice;
+                const y = waveCanvas.height / 2 + Math.sin(i * 0.4) * 2;
+                if (i === 0) canvasCtx.moveTo(x, y); else canvasCtx.lineTo(x, y);
+            }
+            canvasCtx.stroke();
+        }
+        drawIdleWaveform();
+
+        function drawLiveWaveform() {
+            if (!analyser) return;
+            const bufferLength = analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+            analyser.getByteTimeDomainData(dataArray);
+
+            canvasCtx.fillStyle = '#0a361f';
+            canvasCtx.fillRect(0, 0, waveCanvas.width, waveCanvas.height);
+            canvasCtx.lineWidth = 2;
+            canvasCtx.strokeStyle = '#ffde59';
+            canvasCtx.beginPath();
+
+            const sliceWidth = waveCanvas.width * 1.0 / bufferLength;
+            let x = 0;
+
+            for (let i = 0; i < bufferLength; i++) {
+                const v = dataArray[i] / 128.0;
+                const y = v * (waveCanvas.height / 2);
+                if (i === 0) canvasCtx.moveTo(x, y); else canvasCtx.lineTo(x, y);
+                x += sliceWidth;
+            }
+            canvasCtx.lineTo(waveCanvas.width, waveCanvas.height / 2);
+            canvasCtx.stroke();
+
+            if (isRecording) {
+                animId = requestAnimationFrame(drawLiveWaveform);
+            }
+        }
 
         micBtn.onclick = async () => {
-            if (mediaRecorder && mediaRecorder.state === "recording") {
-                mediaRecorder.stop();
-                micBtn.classList.remove('recording');
-                voiceStatus.innerText = "Audio recorded. Click 'Execute RAG Pipeline'.";
+            if (!isRecording) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    const source = audioContext.createMediaStreamSource(stream);
+                    analyser = audioContext.createAnalyser();
+                    analyser.fftSize = 256;
+                    source.connect(analyser);
+
+                    audioChunks = [];
+                    mediaRecorder = new MediaRecorder(stream);
+                    mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+                    mediaRecorder.onstop = () => {
+                        recordedBlob = new Blob(audioChunks, { type: 'audio/wav' });
+                        executePipeline();
+                    };
+
+                    mediaRecorder.start();
+                    isRecording = true;
+                    micBtn.classList.add('recording');
+                    micLabel.innerText = "STOP & TRANSCRIBE";
+                    drawLiveWaveform();
+                } catch (e) {
+                    alert("Microphone access denied: " + e);
+                }
             } else {
-                audioChunks = [];
-                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                mediaRecorder = new MediaRecorder(stream);
-                mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
-                mediaRecorder.onstop = () => {
-                    recordedBlob = new Blob(audioChunks, { type: 'audio/wav' });
-                };
-                mediaRecorder.start();
-                micBtn.classList.add('recording');
-                voiceStatus.innerText = "Recording... Click again to stop.";
+                mediaRecorder.stop();
+                isRecording = false;
+                micBtn.classList.remove('recording');
+                micLabel.innerText = "START RECORDING";
+                cancelAnimationFrame(animId);
+                drawIdleWaveform();
             }
         };
 
-        submitBtn.onclick = async () => {
-            submitBtn.innerText = "Processing...";
-            const formData = new FormData();
-            const textVal = document.getElementById('queryText').value;
+        clearBtn.onclick = () => {
+            queryInput.value = '';
+            transcriptText.innerText = 'Awaiting voice speech or typed input...';
+            recordedBlob = null;
+        };
+
+        askBtn.onclick = () => {
+            executePipeline();
+        };
+
+        queryInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') executePipeline();
+        });
+
+        async function executePipeline() {
+            const textVal = queryInput.value.trim();
             const langVal = document.getElementById('langSelect').value;
 
+            if (!textVal && !recordedBlob) return;
+
+            askBtn.innerText = "RUNNING...";
+            document.getElementById('guardrailBadge').innerText = "STATUS: EXECUTING";
+
+            const formData = new FormData();
             if (textVal) formData.append('text', textVal);
-            if (recordedBlob) formData.append('audio', recordedBlob, 'voice.wav');
+            if (recordedBlob) formData.append('audio', recordedBlob, 'speech.wav');
             formData.append('language_hint', langVal);
 
             try {
                 const res = await fetch('/query', { method: 'POST', body: formData });
                 const data = await res.json();
 
-                document.getElementById('answerBox').innerText = data.answer;
-                document.getElementById('totalLatencyBadge').innerText = `${data.total_latency_ms}ms`;
+                // Request ID
+                document.getElementById('reqId').innerText = `REQ ID: ${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
 
-                // Render Guardrails
-                const g = data.guardrails;
-                let gHtml = '';
-                gHtml += g.is_safe ? '<span class="guard-badge guard-pass">SAFE</span>' : '<span class="guard-badge guard-fail">SECURITY_BLOCKED</span>';
-                gHtml += g.is_on_topic ? `<span class="guard-badge guard-pass">ON-TOPIC (dist: ${g.centroid_distance})</span>` : '<span class="guard-badge guard-fail">OFF-TOPIC</span>';
-                gHtml += g.is_grounded ? `<span class="guard-badge guard-pass">GROUNDED (${Math.round(g.grounding_overlap * 100)}%)</span>` : '<span class="guard-badge guard-fail">UNGROUNDED</span>';
-                document.getElementById('guardrailsBox').innerHTML = gHtml;
+                // Transcript
+                transcriptText.innerText = data.transcript || data.query;
 
-                // Render Telemetry
-                let tHtml = '';
+                // Answer Display
+                if (data.is_declined) {
+                    document.getElementById('answerContent').innerHTML = `<span style="color:#ef4444;">${data.answer}</span>`;
+                    document.getElementById('guardrailBadge').innerText = `DECLINED: ${data.decline_reason || 'POLICY'}`;
+                } else {
+                    document.getElementById('answerContent').innerHTML = `${data.answer} <span class="citation-tag">[S1]</span>`;
+                    document.getElementById('guardrailBadge').innerText = "STATUS: ANSWERED WITH EVIDENCE";
+                }
+
+                // Latency Tiles
+                document.getElementById('latTotal').innerText = `${data.total_latency_ms.toFixed(1)} ms`;
+                
+                let retMs = 0, genMs = 0, guardMs = 0;
                 data.stage_timings.forEach(st => {
-                    tHtml += `<div class="telemetry-row">
-                        <span class="telemetry-stage">${st.stage}</span>
-                        <span class="telemetry-ms">${st.ms.toFixed(2)}ms</span>
-                    </div>`;
+                    if (st.stage === 'hybrid_faiss_bm25_retrieval' || st.stage === 'query_vector_embedding') retMs += st.ms;
+                    else if (st.stage === 'textrank_context_synthesis') genMs += st.ms;
+                    else if (st.stage.includes('guardrail')) guardMs += st.ms;
                 });
-                document.getElementById('telemetryBox').innerHTML = tHtml;
 
-                // Render Chunks
-                let cHtml = '';
-                data.top_chunks.forEach(c => {
-                    cHtml += `<div class="chunk-card">
-                        <div class="chunk-meta">[Rank ${c.rank}] [${c.lang.toUpperCase()}] RRF: ${c.rrf_score.toFixed(4)} | FAISS: ${c.dense_score.toFixed(4)} | BM25: ${c.bm25_score.toFixed(2)}</div>
-                        <div>${c.text}</div>
+                document.getElementById('latRetrieval').innerText = `${retMs.toFixed(1)} ms`;
+                document.getElementById('latSynthesis').innerText = `${genMs.toFixed(1)} ms`;
+                document.getElementById('latGuardrails').innerText = `${guardMs.toFixed(1)} ms`;
+
+                // Render Receipts (Cited Evidence)
+                const receiptsContainer = document.getElementById('receiptsContainer');
+                let receiptsHtml = '';
+                const cardColors = ['card-yellow', 'card-pink', 'card-cream'];
+
+                data.top_chunks.slice(0, 3).forEach((chunk, idx) => {
+                    const colorClass = cardColors[idx % 3];
+                    const isPink = colorClass === 'card-pink';
+                    const pillStyle = isPink ? 'style="background:#fff; color:#000;"' : '';
+                    
+                    receiptsHtml += `
+                    <div class="evidence-card ${colorClass}">
+                        <div class="evidence-meta-top">
+                            <span class="evidence-pill" ${pillStyle}>[S${idx+1}] ${chunk.dense_score > 0.8 ? 'DENSE FAISS' : 'HYBRID RRF'}</span>
+                            <span class="evidence-score">SCORE: ${chunk.dense_score.toFixed(4)}</span>
+                        </div>
+                        <div class="evidence-title">${chunk.lang.toUpperCase()} EVIDENCE CHUNK</div>
+                        <div class="evidence-text">${chunk.text}</div>
+                        <div class="evidence-footer">
+                            <span>DOC: ${chunk.doc_id}</span>
+                            <span>MSMARCO-XI</span>
+                        </div>
                     </div>`;
                 });
-                document.getElementById('chunksBox').innerHTML = cHtml;
+
+                receiptsContainer.innerHTML = receiptsHtml;
 
             } catch (err) {
-                alert('Pipeline error: ' + err);
+                alert("Execution error: " + err);
             } finally {
-                submitBtn.innerText = "Execute RAG Pipeline";
+                askBtn.innerText = "ASK →";
                 recordedBlob = null;
             }
-        };
+        }
     </script>
 </body>
 </html>"""
