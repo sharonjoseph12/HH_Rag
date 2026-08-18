@@ -1,0 +1,76 @@
+"""
+Global Configuration for Voice-Enabled Indic RAG System.
+Single source of truth for all modules.
+"""
+
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+load_dotenv()
+
+# ==========================================
+# 1. DIRECTORY PATHS
+# ==========================================
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = Path(os.getenv("DATA_DIR", BASE_DIR / "data"))
+RAW_DATA_DIR = DATA_DIR / "raw"
+PROCESSED_DATA_DIR = DATA_DIR / "processed"
+INDEX_DIR = DATA_DIR / "indexes"
+BENCHMARK_RESULTS_DIR = BASE_DIR / "benchmark" / "results"
+
+for d in [DATA_DIR, RAW_DATA_DIR, PROCESSED_DATA_DIR, INDEX_DIR, BENCHMARK_RESULTS_DIR]:
+    d.mkdir(parents=True, exist_ok=True)
+
+# ==========================================
+# 2. ACTIVE LANGUAGES & REGISTRY
+# ==========================================
+LANGUAGES = ["en", "hi", "mr"]
+
+SUPPORTED_LANGUAGE_REGISTRY = {
+    "en": {"name": "English", "script": "Latn", "hf_config": "english", "sarvam_code": "en-IN"},
+    "hi": {"name": "Hindi", "script": "Deva", "hf_config": "hindi", "sarvam_code": "hi-IN"},
+    "mr": {"name": "Marathi", "script": "Deva", "hf_config": "marathi", "sarvam_code": "mr-IN"},
+    # Extensible Indic languages
+    "bn": {"name": "Bengali", "script": "Beng", "hf_config": "bengali", "sarvam_code": "bn-IN"},
+    "gu": {"name": "Gujarati", "script": "Gujr", "hf_config": "gujarati", "sarvam_code": "gu-IN"},
+    "kn": {"name": "Kannada", "script": "Knda", "hf_config": "kannada", "sarvam_code": "kn-IN"},
+    "ml": {"name": "Malayalam", "script": "Mlym", "hf_config": "malayalam", "sarvam_code": "ml-IN"},
+    "or": {"name": "Odia", "script": "Orya", "hf_config": "odia", "sarvam_code": "od-IN"},
+    "pa": {"name": "Punjabi", "script": "Guru", "hf_config": "punjabi", "sarvam_code": "pa-IN"},
+    "ta": {"name": "Tamil", "script": "Taml", "hf_config": "tamil", "sarvam_code": "ta-IN"},
+    "te": {"name": "Telugu", "script": "Telu", "hf_config": "telugu", "sarvam_code": "te-IN"},
+    "ur": {"name": "Urdu", "script": "Arab", "hf_config": "urdu", "sarvam_code": "ur-IN"},
+}
+
+def get_language_info(lang_code: str) -> dict:
+    return SUPPORTED_LANGUAGE_REGISTRY.get(
+        (lang_code or "en").lower(),
+        {"name": "Unknown", "script": "Latn", "hf_config": "english", "sarvam_code": "en-IN"}
+    )
+
+# ==========================================
+# 3. CORPUS & RETRIEVAL CONFIG
+# ==========================================
+TARGET_CORPUS_SIZE = 50000
+EMBEDDING_MODEL_NAME = "intfloat/multilingual-e5-small"
+EMBEDDING_DIM = 384
+FAISS_HNSW_M = 32
+FAISS_HNSW_EF_SEARCH = 64
+RRF_K = 60
+TOP_K_RETRIEVAL = 5
+
+# ==========================================
+# 4. LATENCY BUDGETS (ms)
+# ==========================================
+MAX_RETRIEVAL_LATENCY_MS = 50.0
+MAX_PIPELINE_LATENCY_MS = 200.0
+
+# ==========================================
+# 5. STT & API KEYS
+# ==========================================
+SARVAM_API_KEY = os.getenv("SARVAM_API_KEY", "")
+HF_TOKEN = os.getenv("HF_TOKEN", "")
+SARVAM_STT_MODEL = "saaras:v3"
+SARVAM_STT_FALLBACK_MODEL = "saarika:v2.5"
+SARVAM_STT_MAX_RETRIES = 2

@@ -1,0 +1,11 @@
+.env
+venv/
+__pycache__/
+*.pyc
+data/raw/
+data/processed/*.parquet
+data/indexes/*.faiss
+data/indexes/*.npz
+.ipynb_checkpoints/
+.DS_Store
+*.log
