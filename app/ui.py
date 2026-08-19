@@ -423,7 +423,7 @@ function waterfallHtml(timings){
   const STAGE={stt_transcription:['STT'],language_routing:['LANG'],guardrail_t1_regex_safety:['T1 REGEX'],
     guardrail_t3_intent_filter:['T3 INTENT'],query_vector_embedding:['EMBED'],guardrail_t2_centroid_distance:['T2 CENTROID'],
     semantic_cache_lookup:['CACHE'],hybrid_faiss_bm25_retrieval:['RETRIEVAL'],cross_encoder_reranking:['RERANK'],
-    guardrail_chunk_safety_scan:['CHUNK'],textrank_context_synthesis:['SYNTH'],groq_llm_synthesis:['LLM'],
+    guardrail_chunk_safety_scan:['CHUNK'],textrank_context_synthesis:['SYNTH'],groq_llm_synthesis:['LLM'],groq_query_expansion:['EXPAND'],
     guardrail_grounding_verification:['GROUND'],sarvam_tts_synthesis:['TTS'],guardrail_neural_ipi:['NEURAL IPI'],
     guardrail_neural_dpi:['NEURAL DPI']};
   let h='<div class="disc"><div class="wf-total"><span>Pipeline · '+timings.length+' stages</span><b>'+fmt(total)+'</b></div>';

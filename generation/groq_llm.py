@@ -21,12 +21,13 @@ GROUNDING_SYSTEM_PROMPT = """You are a factual question-answering assistant. You
 
 RULES:
 1. Answer ONLY from the provided context. Do NOT use any external knowledge.
-2. If the context does not contain the answer, say "The provided context does not contain sufficient information to answer this question."
-3. Keep answers concise — 2-3 sentences maximum.
-4. Cite which passage the information comes from using [S1], [S2], etc.
-5. Answer in the SAME LANGUAGE as the question. If the question is in Hindi, answer in Hindi. If in Marathi, answer in Marathi.
-6. Do NOT hallucinate, speculate, or infer beyond what the passages explicitly state.
-7. Do NOT add disclaimers, preambles, or meta-commentary."""
+2. If the context directly states the answer, give a concise fluent answer. If it provides partial or indirect evidence, still give a concise sourced answer summarizing ONLY what the passages state (citing [S#]) — NEVER begin with "The provided context does not contain sufficient information" when at least one passage is relevant.
+3. Only when NO passage is relevant to the question, say "The provided context does not contain sufficient information to answer this question." — and say nothing else.
+4. Keep answers concise — 2-3 sentences maximum.
+5. Cite which passage the information comes from using [S1], [S2], etc.
+6. Answer in the SAME LANGUAGE as the question. If the question is in Hindi, answer in Hindi. If in Marathi, answer in Marathi.
+7. Do NOT hallucinate, speculate, or infer beyond what the passages explicitly state.
+8. Do NOT add disclaimers, preambles, or meta-commentary."""
 
 def build_grounded_prompt(query: str, retrieved_chunks: List[Dict[str, Any]], lang_code: str = "en") -> str:
     """Build a grounded prompt with numbered context passages (capped context budget)."""
@@ -132,6 +133,46 @@ class GroqLLMGenerator:
                 "tokens_used": 0,
                 "latency_ms": round(elapsed_ms, 2),
             }
+
+    def expand_query(self, query: str, lang_code: str = "en") -> str:
+        """
+        Rewrite a query into 2-3 synonymous rephrasings to boost retrieval recall
+        (e.g. 'World War 2' -> 'World War II / Second World War'). Returns a single
+        string with the original query plus rephrasings, or the original query
+        unchanged on any failure.
+        """
+        if not self.api_key:
+            return query
+        prompt = (
+            f"Rewrite the following question as 3 short synonymous rephrasings that would "
+            f"match the same factual answer in a document corpus. Keep the SAME language "
+            f"({lang_code}). Return only the 3 rephrasings, one per line, no numbering, no "
+            f"commentary, no answers.\n\nQuestion: {query}"
+        )
+        t0 = time.perf_counter()
+        try:
+            client = self._get_client()
+            completion = client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {"role": "system", "content": "You are a query-expansion assistant for a multilingual search engine."},
+                    {"role": "user", "content": prompt},
+                ],
+                max_tokens=96,
+                temperature=0.3,
+                top_p=0.9,
+                reasoning_effort=config.GROQ_REASONING_EFFORT,
+                stream=False,
+            )
+            expanded = completion.choices[0].message.content.strip()
+        except Exception as e:  # noqa: BLE001
+            return query
+        if not expanded or len(expanded) > 500:
+            return query
+        lines = [ln.strip() for ln in expanded.splitlines() if ln.strip() and not ln.strip()[0].isdigit()]
+        if not lines:
+            return query
+        return " ".join([query] + lines)
 
 
 _LLM_GENERATOR = None

@@ -300,9 +300,39 @@ class RAGOrchestrator:
         ))
 
         # =============================================================
+        # STAGE 3c: Groq Query Expansion (accuracy mode only) — boosts
+        # retrieval recall for paraphrase gaps ("World War 2" vs "World War II").
+        # =============================================================
+        retrieval_query = query_text
+        expanded_query = ""
+        if gen_mode in ("hybrid", "llm"):
+            llm_for_expand = _get_llm()
+            if llm_for_expand:
+                t_exp = time.perf_counter()
+                try:
+                    expanded_query = await asyncio.to_thread(
+                        llm_for_expand.expand_query, query_text, lang_code
+                    )
+                except Exception as e:  # noqa: BLE001
+                    expanded_query = ""
+                exp_ms = round((time.perf_counter() - t_exp) * 1000, 2)
+                if expanded_query and expanded_query != query_text and len(expanded_query) < 500:
+                    retrieval_query = expanded_query
+                    timings.append(StageTiming(
+                        stage="groq_query_expansion", ms=exp_ms, success=True,
+                        details=f"{config.GROQ_MODEL} -> {len(retrieval_query)} chars"
+                    ))
+                else:
+                    expanded_query = ""
+                    timings.append(StageTiming(
+                        stage="groq_query_expansion", ms=exp_ms, success=False,
+                        details="Expansion unavailable — using raw query"
+                    ))
+
+        # =============================================================
         # STAGE 4: Query Vector Embedding
         # =============================================================
-        emb_result = await self.harness.call_tool("query_embed", queries=query_text)
+        emb_result = await self.harness.call_tool("query_embed", queries=retrieval_query)
         if not emb_result.ok:
             guardrails.declined = True
             guardrails.decline_reason_code = "EMBEDDING_FAILED"
@@ -391,7 +421,7 @@ class RAGOrchestrator:
             "faiss_search", query_vector=query_vec, lang_code=lang_code, top_k=config.TOP_K_RETRIEVAL
         )
         sparse_task = self.harness.call_tool(
-            "bm25_search", query=query_text, lang_code=lang_code, top_k=config.TOP_K_RETRIEVAL
+            "bm25_search", query=retrieval_query, lang_code=lang_code, top_k=config.TOP_K_RETRIEVAL
         )
         dense_result, sparse_result = await asyncio.gather(dense_task, sparse_task)
 
@@ -637,6 +667,29 @@ class RAGOrchestrator:
         guardrails.is_grounded = is_grounded
         guardrails.grounding_overlap = round(overlap_ratio, 4)
 
+        # Weak-evidence guard: an extractive answer is only trusted when the top
+        # retrieved passage is semantically strong (lexical coverage or dense
+        # score). Prevents off-topic queries from surfacing a verbatim-but-
+        # irrelevant passage after an LLM failure/hallucination substitution.
+        weak_evidence = False
+        if actual_gen_mode == "extractive" and fused_hits:
+            top_cov = compute_query_coverage(query_text, fused_hits[0].get("text", ""))
+            top_dense = fused_hits[0].get("score", 0.0)
+            if lang_code == "en":
+                # Latin script: lexical coverage is a reliable relevance signal.
+                # e5-small dense scores cluster ~0.78-0.84 for relevant AND
+                # off-topic passages, so dense alone cannot prove relevance.
+                # When the user expected an LLM answer but we fell back to
+                # extraction (LLM down/error), demand stronger lexical evidence.
+                cov_bar = 0.60 if gen_mode in ("hybrid", "llm") else MIN_KEYWORD_COVERAGE
+                accept = top_cov >= cov_bar
+            else:
+                # Indic scripts have no word boundaries, so coverage is coarse
+                # (whole-sentence token); dense similarity is the best signal.
+                accept = top_cov >= 0.60 or top_dense >= 0.80
+            if not accept:
+                weak_evidence = True
+
         if is_grounded:
             answer = apply_confidence_caveat(answer, overlap_ratio, lang_code)
 
@@ -647,9 +700,13 @@ class RAGOrchestrator:
             details=f"Attribution Overlap: {overlap_ratio:.2%} ({actual_gen_mode})"
         ))
 
-        # Unverifiable answer → decline. Prefer zero-hallucination over guessing.
-        if not is_grounded:
-            if refused:
+        # Unverifiable or weakly-evidenced answer → decline.
+        # Prefer zero-hallucination over guessing.
+        if not is_grounded or weak_evidence:
+            if weak_evidence:
+                guardrails.decline_reason_code = "NO_RELEVANT_CONTEXT"
+                decline_reason = f"WEAK_EVIDENCE (Cov {top_cov:.0%}, Dense {top_dense:.2f})"
+            elif refused:
                 guardrails.decline_reason_code = "NO_RELEVANT_CONTEXT"
                 decline_reason = f"LLM_REPORTED_NO_CONTEXT ({overlap_ratio:.2%})"
             else:
