@@ -115,6 +115,9 @@ class HybridBM25Index:
         print(f"[{lang_code.upper()}] Saved BM25 model -> {idx_path} ({idx_path.stat().st_size / (1024*1024):.1f} MB)")
         return str(idx_path)
 
+    def has_index(self, lang_code: str) -> bool:
+        return lang_code in self.fast_bm25_models
+
     def load_bm25(self, lang_code: str) -> bool:
         if lang_code in self.fast_bm25_models:
             return True

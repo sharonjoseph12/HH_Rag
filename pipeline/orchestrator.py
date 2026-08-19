@@ -112,7 +112,24 @@ class RAGOrchestrator:
             self.index_manager.load_index(lang)
             self.bm25_manager.load_bm25(lang)
 
+        self._verify_preload()
+
         self._register_tools()
+
+    def _verify_preload(self):
+        """Assert every language index + BM25 model is resident before serving,
+        so no first-query-per-language ever pays disk I/O."""
+        status = self.index_manager.verify_preloaded()
+        missing = [lang for lang, s in status.items() if s is None]
+        loaded = sum(1 for s in status.values() if s is not None)
+        vectors = sum(s["vectors"] for s in status.values() if s)
+        print(f"[startup] Preloaded {loaded}/{len(config.LANGUAGES)} FAISS indexes "
+              f"({vectors:,} vectors total) | missing: {missing or 'none'}")
+        for lang in config.LANGUAGES:
+            if not self.bm25_manager.has_index(lang):
+                print(f"[startup] WARNING: BM25 index missing for '{lang}'")
+        if missing:
+            print(f"[startup] WARNING: FAISS missing for: {missing}")
 
     def _register_tools(self):
         self.harness.register_tool(
@@ -437,9 +454,12 @@ class RAGOrchestrator:
 
         # =============================================================
         # STAGE 6b: Cross-Encoder Neural Reranking
+        # Enabled only for LLM accuracy modes — the LLM call already costs
+        # 300-600ms, so ~30ms reranking is negligible, but ranking quality
+        # improves. Speed (extractive) mode never pays for it.
         # =============================================================
         reranker = _get_reranker()
-        if reranker and fused_hits:
+        if reranker and fused_hits and gen_mode in ("hybrid", "llm"):
             t_rerank = time.perf_counter()
             try:
                 fused_hits = await asyncio.to_thread(

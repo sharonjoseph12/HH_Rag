@@ -74,23 +74,41 @@ class FAISSIndexManager:
         return str(idx_path)
 
     def load_index(self, lang_code: str, strategy_name: str = "passage_native") -> bool:
-        """Loads index and metadata into memory."""
+        """Loads index and metadata into memory (memory-mapped where supported)."""
         idx_path = self.index_dir / f"{strategy_name}_{lang_code}.faiss"
         meta_path = self.index_dir / f"{strategy_name}_{lang_code}_meta.json"
-        
+
         key = f"{strategy_name}_{lang_code}"
         if not idx_path.exists() or not meta_path.exists():
             return False
-            
-        index = faiss.read_index(str(idx_path))
+
+        try:
+            index = faiss.read_index(str(idx_path), faiss.IO_FLAG_MMAP)
+        except Exception:  # noqa: BLE001
+            index = faiss.read_index(str(idx_path))
         index.hnsw.efSearch = config.FAISS_HNSW_EF_SEARCH
-        
+
         with open(meta_path, "r", encoding="utf-8") as f:
             meta = json.load(f)
-            
+
         self.indexes[key] = index
         self.metadata[key] = meta
         return True
+
+    def verify_preloaded(self) -> Dict[str, Any]:
+        """Confirms every language index + metadata is resident in memory."""
+        status = {}
+        for lang in config.LANGUAGES:
+            key = f"passage_native_{lang}"
+            if key in self.indexes and key in self.metadata:
+                status[lang] = {
+                    "vectors": int(self.indexes[key].ntotal),
+                    "metadata": len(self.metadata[key]),
+                    "mmap": self.indexes[key].is_mmap if hasattr(self.indexes[key], "is_mmap") else "n/a",
+                }
+            else:
+                status[lang] = None
+        return status
 
     def search(
         self,

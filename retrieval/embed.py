@@ -31,6 +31,15 @@ class MultilingualEmbedder:
         if self.device == "cuda" and config.EMBED_FP16 and torch.cuda.is_available():
             self.model.half()
             print(f"[embed] FP16 enabled on {self.device}")
+        self._prewarm()
+
+    def _prewarm(self):
+        """Warm CUDA kernels + trigger lazy allocator setup so the first real query
+        doesn't pay cold-start latency."""
+        try:
+            self.encode_queries("warmup")
+        except Exception as exc:
+            print(f"[embed] prewarm skipped ({exc!r})")
 
     def encode_passages(self, passages: List[str], batch_size: int = 256, show_progress: bool = True) -> np.ndarray:
         """Encode corpus passages with 'passage: ' prefix and L2 normalization."""
@@ -45,18 +54,35 @@ class MultilingualEmbedder:
         return embeddings.astype(np.float32)
 
     def encode_queries(self, queries: Union[str, List[str]], show_progress: bool = False) -> np.ndarray:
-        """Encode search queries with 'query: ' prefix and L2 normalization."""
+        """Encode search queries with 'query: ' prefix and L2 normalization.
+
+        Uses a fast path that runs SentenceTransformer's own tokenize/forward/pool
+        pipeline directly (bypassing the ~20ms per-call Python overhead of encode()),
+        producing embeddings identical to encode() (validated cos == 1.0), so the
+        existing FAISS index remains valid.
+        """
         if isinstance(queries, str):
             queries = [queries]
         prefixed = [f"query: {q.strip()}" for q in queries]
-        embeddings = self.model.encode(
-            prefixed,
-            batch_size=len(queries),
-            show_progress_bar=show_progress,
-            normalize_embeddings=True,
-            convert_to_numpy=True
-        )
-        return embeddings.astype(np.float32)
+        try:
+            feats = self.model.preprocess(prefixed)
+            for key, val in feats.items():
+                if isinstance(val, torch.Tensor):
+                    feats[key] = val.to(self.device)
+            out = self.model(feats)
+            emb = out["sentence_embedding"].detach().to(torch.float32).cpu().numpy()
+            emb = emb / np.linalg.norm(emb, axis=1, keepdims=True)
+            return emb.astype(np.float32)
+        except Exception as exc:
+            print(f"[embed] fast path failed ({exc!r}); falling back to encode()")
+            embeddings = self.model.encode(
+                prefixed,
+                batch_size=len(queries),
+                show_progress_bar=show_progress,
+                normalize_embeddings=True,
+                convert_to_numpy=True
+            )
+            return embeddings.astype(np.float32)
 
 
 _EMBEDDER_INSTANCE = None

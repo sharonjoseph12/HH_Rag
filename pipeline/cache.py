@@ -15,7 +15,7 @@ class SemanticCache:
     Cache hit threshold: cosine_sim >= 0.95 (near-duplicate queries).
     """
 
-    def __init__(self, max_size: int = 1000, similarity_threshold: float = 0.95):
+    def __init__(self, max_size: int = 1000, similarity_threshold: float = 0.92):
         self.max_size = max_size
         self.similarity_threshold = similarity_threshold
         # OrderedDict for LRU eviction
