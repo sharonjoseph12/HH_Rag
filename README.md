@@ -80,7 +80,7 @@ graph TD
 | **Speed mode — cache hit rate** | **55.7%** (semantic cosine threshold 0.92) | ^ |
 | **Accuracy mode — LLM synthesis latency** | **P50 257ms · P70 416ms · P90 621ms** (Groq `qwen/qwen3.6-27b`, grounded + cited) | `python -m benchmark.benchmark_llm 10 en,hi,ta,bn` |
 | **RAG quality** | **Faithfulness 1.0/1.0** (all 15 langs), answered 730/750, MRR@10 0.30–0.57, Recall@10 0.51–1.02 | `python -m benchmark.rag_eval 50` |
-| **Cold-start SLA (15 langs)** | **15/15 PASS** (P50 ~18ms, no cache) | `python -m benchmark.run_cold_start_bench` |
+| **Cold-start SLA (15 langs, cache-bypassed)** | **15/15 PASS** (Total P50 23–41ms, embed P50 15–28ms, < 200ms SLA) | `python -m benchmark.run_cold_start_bench` |
 | **Throughput** | **49.2 queries/second** (750 queries, cache hot) | `python -m benchmark.run_speed_bench` |
 
 Full reports: `LATENCY_REPORT.md`, `rag_eval_report.md`, `benchmark/results/cold_start_benchmark.md`.
@@ -146,11 +146,13 @@ uvicorn app.api:app --host 0.0.0.0 --port 7860
 
 # Tests & benchmarks
 python -m pipeline.test_end_to_end
-python -m benchmark.benchmark_300 500
-python -m benchmark.rag_eval 50
-python -m benchmark.run_cold_start_bench
-python -m benchmark.run_speed_bench
+python -m benchmark.run_all --speed-only   # full speed-mode SLA suite, no API keys
+python -m benchmark.run_all                # + accuracy mode (needs GROQ_API_KEY)
 ```
+
+See **[ARCHITECTURE.md](ARCHITECTURE.md)** for the engineering rationale behind every
+design decision (50ms SLA vs. neural guardrails, zero-hallucination design, retrieval
+stack, and the performance pass that cut P50 from 62ms → 26ms).
 
 ---
 

@@ -1,4 +1,4 @@
-﻿"""
+"""
 HH Goa 2026 â€” High-Throughput Speed Benchmark (Queries / Second).
 
 Measures how many queries the full pipeline sustains per second across languages
