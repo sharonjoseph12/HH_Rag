@@ -1,5 +1,5 @@
-"""
-HH Goa 2026 — High-Throughput Speed Benchmark (Queries / Second).
+﻿"""
+HH Goa 2026 â€” High-Throughput Speed Benchmark (Queries / Second).
 
 Measures how many queries the full pipeline sustains per second across languages
 with the semantic cache active (production fast-path behavior).
@@ -41,7 +41,7 @@ def load_queries(lang: str, n: int) -> list[str]:
 
 async def run_bench(per_lang: int = 50):
     print("\n" + "=" * 72)
-    print(f"   HIGH-THROUGHPUT SPEED BENCHMARK — {len(config.LANGUAGES)} LANGUAGES")
+    print(f"   HIGH-THROUGHPUT SPEED BENCHMARK â€” {len(config.LANGUAGES)} LANGUAGES")
     print("=" * 72)
 
     orchestrator = get_orchestrator()
@@ -55,7 +55,7 @@ async def run_bench(per_lang: int = 50):
         t0 = time.perf_counter()
         latencies = []
         for q in queries:
-            resp = await orchestrator.execute(QueryRequest(text=q, language_hint=lang))
+            resp = await orchestrator.execute(QueryRequest(text=q, language_hint=lang, generation_mode="extractive"))
             latencies.append(resp.total_latency_ms)
         elapsed = time.perf_counter() - t0
         total_queries += len(queries)

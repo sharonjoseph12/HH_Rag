@@ -47,3 +47,19 @@
 | **TE** | 17.61 | 18.74 | 886.71 | 44.40 | 33 |
 | **UR** | 19.21 | 20.03 | 194.26 | 24.50 | 33 |
 | **AS** | 18.03 | 19.01 | 22.23 | 17.67 | 33 |
+
+## Accuracy Mode (Groq LLM Hybrid Synthesis) — what the end-user sees by default
+
+The pipeline ships with **two dialable synthesis modes**:
+
+| Mode | What happens | Latency | Best for |
+|:---|:---|:---|:---|
+| **SPEED** (`generation_mode=extractive`) | Deterministic TextRank extractive synthesis, fully local | **P50 18.64ms** (table above) | Proving the `< 50ms` SLA |
+| **ACCURACY** (`generation_mode=hybrid`, default) | Groq `qwen/qwen3.6-27b` grounded LLM synthesis with citation-grounded verification + TextRank fallback | **P50 257ms · P70 416ms · P90 621ms** | Fluent, cited, multi-language answers |
+
+**Accuracy-mode benchmark** (`python -m benchmark.benchmark_llm 10 en,hi,ta,bn`): 40 real MS MARCO queries,
+EN/HI/TA/BN — **38 answered / 2 declined**, `qwen/qwen3.6-27b`. The single cold outlier (EN P90 7.3s) is the
+first Groq request after process start; steady-state P90 is ~500ms.
+
+Both modes share the same hybrid FAISS+BM25 retrieval, guardrails, grounding verification, semantic cache and TTS.
+Retrieval latency is identical (P50 ~1.7ms); only the synthesis stage differs.

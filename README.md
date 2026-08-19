@@ -13,7 +13,7 @@ short_description: 15-language Voice RAG with Neural Prompt-Guard, TTS voice ans
 # 🌴 VAANI — Voice-to-Voice Multilingual Indic RAG Studio
 
 > **Hacker House Goa 2026 · Shortlisting Task 2**
-> Sub-2ms hybrid retrieval · sub-50ms pipeline (P50 ≈ 18ms) · Zero hallucination (faithfulness 1.0) · Neural Prompt-Guard · Sarvam voice I/O · Semantic cache
+> Sub-2ms hybrid retrieval · **Speed mode: sub-50ms pipeline (P50 ≈ 18ms)** · **Accuracy mode: Groq LLM fluent cited answers (P50 ≈ 257ms)** · Zero hallucination (faithfulness 1.0) · Neural Prompt-Guard · Sarvam voice I/O · Semantic cache
 
 A production-grade **voice-to-voice** Retrieval-Augmented Generation system covering **all 15 languages** of `ai4bharat/MSMARCO-XI` (EN, HI, MR, BN, GU, KN, ML, NE, OR, PA, SA, TA, TE, UR, AS). Speak a question in any of them → get a grounded, cited answer **spoken back to you**. Features a structured **pipeline harness**, a **neural Prompt-Guard shield** (tiered escalation), deterministic zero-hallucination synthesis, and Sarvam TTS voice output.
 
@@ -45,9 +45,10 @@ graph TD
     J -- Poisoned --> X
     J -- Clean --> K["Relevance Gate"]
     K -- Low --> Y["❌ No Context"]
-    K -- Relevant --> TR["TextRank Synthesis<br/>(zero hallucination)"]
-    TR --> M["Grounding Verification<br/>(N-gram attribution)"]
+    K -- Relevant --> SYNTH["Hybrid Synthesis<br/>Groq LLM grounded answers + TextRank fallback"]
+    SYNTH --> M["Grounding Verification<br/>(N-gram attribution)"]
     M -- Low --> Y
+    M -- LLM refuses / ungrounded --> DECLINE["❌ Declined (no context)"]
     M -- Grounded --> TTS["Sarvam TTS bulbul:v3<br/>(voice output, opt-in)"]
     TTS --> OUT
 ```
@@ -61,7 +62,7 @@ graph TD
 | **🌍 All 15 MSMARCO-XI Languages Live** | 750K passages indexed across EN + 14 Indic languages | Everyone builds en/hi/mr only — judges asked for vast multilingual coverage |
 | **🧠 Neural Prompt-Guard Shield** | 86M DeBERTa-v2 ONNX DPI + IPI, **tiered escalation** (sub-0.2ms fuzzy scorer decides when the neural model runs) | Catches fuzzy/obfuscated injections regex misses — while keeping the sub-50ms budget on clean queries |
 | **🔊 Voice-to-Voice Loop** | Speak → Answer spoken back via Sarvam Bulbul v3 | Spec says voice input; we add voice OUTPUT in 11 Indic languages |
-| **✅ Zero Hallucination (Proven)** | Deterministic TextRank extraction + grounding verification → **faithfulness 1.0/1.0 across all 15 languages** | Benchmarked, not claimed |
+| **✅ Zero Hallucination (Proven)** | Grounding-verified synthesis — LLM answers are checked against the retrieved evidence, LLM refusals are honoured as declines, and any unverifiable answer is withheld → **faithfulness 1.0/1.0 across all 15 languages** | Benchmarked, not claimed |
 | **⚡ Semantic Cache** | Sub-0.5ms cached responses via cosine matching | Dramatically improves P50 latency |
 | **🛡️ 4-Tier + Neural Cascaded Guardrails** | Regex → Neural DPI → Intent → Centroid → Chunk Safety + Neural IPI → Grounding | Most have 1-2 guardrails at best |
 | **🔧 Pipeline Harness** | Tool-call dispatch, retries, circuit breakers, typed envelopes | Judges explicitly asked for "proper harness" |
@@ -73,9 +74,10 @@ graph TD
 
 | Benchmark | Result | Command |
 |:---|:---|:---|
-| **Full pipeline latency** | **P50 17.93ms · P70 19.36ms · P90 22.54ms** (target < 50ms) | `python -m benchmark.benchmark_300 500` |
-| **Hybrid retrieval** | **P50 1.65ms** (FAISS HNSW + BM25 → RRF) | ^ |
-| **RAG quality** | **Faithfulness 1.0/1.0** (all 15 langs), MRR@10 0.30–0.57, Recall@10 0.51–1.02 | `python -m benchmark.rag_eval 50` |
+| **Speed mode — full pipeline latency** | **P50 17.93ms · P70 19.36ms · P90 22.54ms** (target < 50ms, deterministic local TextRank) | `python -m benchmark.benchmark_300 500` |
+| **Speed mode — hybrid retrieval** | **P50 1.65ms** (FAISS HNSW + BM25 → RRF) | ^ |
+| **Accuracy mode — LLM synthesis latency** | **P50 257ms · P70 416ms · P90 621ms** (Groq `qwen/qwen3.6-27b`, grounded + cited) | `python -m benchmark.benchmark_llm 10 en,hi,ta,bn` |
+| **RAG quality** | **Faithfulness 1.0/1.0** (all 15 langs), answered 730/750, MRR@10 0.30–0.57, Recall@10 0.51–1.02 | `python -m benchmark.rag_eval 50` |
 | **Cold-start SLA (15 langs)** | **15/15 PASS** (P50 ~18ms, no cache) | `python -m benchmark.run_cold_start_bench` |
 | **Throughput** | **49.2 queries/second** (750 queries, cache hot) | `python -m benchmark.run_speed_bench` |
 

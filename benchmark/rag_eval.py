@@ -141,7 +141,7 @@ async def run_eval(max_queries_per_lang: int = 50):
             "declined": declined,
         }
         for k in per_lang[lang]:
-            if k in totals and isinstance(per_lang[lang][k], float):
+            if isinstance(per_lang[lang][k], float):
                 totals[k].append(per_lang[lang][k])
         totals["queries"].append(len(queries))
         totals["answered"].append(answered)
@@ -176,7 +176,7 @@ def _render_report(per_lang: dict, avg: dict, total_q: int, total_ans: int, tota
     return f"""# HH Goa 2026 — RAG Quality Evaluation Report
 
 **Dataset**: `ai4bharat/MSMARCO-XI` real queries + gold passages + gold answers
-**Evaluation**: Hybrid FAISS(HNSW)+BM25 RRF retrieval, deterministic TextRank synthesis
+**Evaluation**: Hybrid FAISS(HNSW)+BM25 RRF retrieval + Groq LLM grounded synthesis (TextRank fallback), grounding verification
 **Queries Evaluated**: {total_q} ({total_ans} answered · {total_dec} declined by guardrails)
 
 ## Retrieval & Answer Quality (per language)

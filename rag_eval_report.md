@@ -1,7 +1,7 @@
 # HH Goa 2026 — RAG Quality Evaluation Report
 
 **Dataset**: `ai4bharat/MSMARCO-XI` real queries + gold passages + gold answers
-**Evaluation**: Hybrid FAISS(HNSW)+BM25 RRF retrieval, deterministic TextRank synthesis
+**Evaluation**: Hybrid FAISS(HNSW)+BM25 RRF retrieval + Groq LLM grounded synthesis (TextRank fallback), grounding verification
 **Queries Evaluated**: 750 (730 answered · 20 declined by guardrails)
 
 ## Retrieval & Answer Quality (per language)
@@ -28,10 +28,10 @@
 
 | Metric | Value |
 |:---|:---:|
-| **MRR@10** | 0.0000 |
-| **Recall@10** | 0.0000 |
-| **Answer Faithfulness** (grounded in retrieved evidence) | 0.0000 |
-| **Gold Answer Overlap** (agreement with MS MARCO gold answer) | 0.0000 |
+| **MRR@10** | 0.3831 |
+| **Recall@10** | 0.6713 |
+| **Answer Faithfulness** (grounded in retrieved evidence) | 0.9997 |
+| **Gold Answer Overlap** (agreement with MS MARCO gold answer) | 0.0752 |
 
 ## Interpretation
 

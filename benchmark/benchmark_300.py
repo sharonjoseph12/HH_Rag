@@ -2,6 +2,10 @@
 HH Goa 2026 — Comprehensive Benchmark & Percentile Profiler.
 Measures P50/P70/P100 per spec requirement across all pipeline stages.
 Includes cache-hit vs cache-miss split, per-language breakdown, and guardrail trigger rates.
+
+Runs in SPEED MODE (deterministic extractive TextRank synthesis) by default so the
+sub-50ms SLA is proven on a fully local, reproducible pipeline. Accuracy mode
+(Groq LLM hybrid synthesis) is measured separately by `benchmark_llm.py`.
 """
 
 import asyncio
@@ -67,9 +71,9 @@ def sample_queries_from_corpus(lang_code: str, count: int = 100) -> list[str]:
     return queries
 
 
-async def run_benchmark(total_queries: int = 500):
+async def run_benchmark(total_queries: int = 500, generation_mode: str = "extractive"):
     print("\n" + "=" * 72)
-    print(f"   HH GOA 2026 — BENCHMARK ({total_queries} QUERIES)")
+    print(f"   HH GOA 2026 — BENCHMARK ({total_queries} QUERIES, {generation_mode.upper()} MODE)")
     print("=" * 72)
 
     orchestrator = get_orchestrator()
@@ -123,7 +127,7 @@ async def run_benchmark(total_queries: int = 500):
             # First pass: bypass cache to measure cold latency
             # Second pass (if same query): measure cache hit
             bypass = q_idx < len(queries) // 2
-            req = QueryRequest(text=q, language_hint=lang)
+            req = QueryRequest(text=q, language_hint=lang, generation_mode=generation_mode)
             res = await orchestrator.execute(req, bypass_cache=bypass)
 
             guardrail_stats["total_queries"] += 1
@@ -201,6 +205,7 @@ async def run_benchmark(total_queries: int = 500):
 **Date**: August 2026
 **Target SLA**: Full pipeline `< 50ms` (spec requirement) | Cold Post-STT Pipeline `< 200ms` | Hallucination `0%`
 **Dataset**: `ai4bharat/MSMARCO-XI` — REAL MS MARCO queries, all {len(config.LANGUAGES)} languages
+**Generation Mode**: {generation_mode.upper()} (deterministic extractive TextRank synthesis — local, reproducible, sub-50ms SLA)
 **Total Queries Evaluated**: {guardrail_stats['total_queries']} queries (real queries, not passage echoes)
 **Hardware**: {device} execution
 
@@ -263,4 +268,5 @@ async def run_benchmark(total_queries: int = 500):
 
 if __name__ == "__main__":
     count = 500 if len(sys.argv) <= 1 else int(sys.argv[1])
-    asyncio.run(run_benchmark(count))
+    mode = sys.argv[2] if len(sys.argv) > 2 else "extractive"
+    asyncio.run(run_benchmark(count, mode))

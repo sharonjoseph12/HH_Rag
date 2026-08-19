@@ -1,5 +1,5 @@
-"""
-HH Goa 2026 — Cold-Start Multilingual SLA Benchmark (15 Languages, Cache-Bypassed).
+﻿"""
+HH Goa 2026 â€” Cold-Start Multilingual SLA Benchmark (15 Languages, Cache-Bypassed).
 
 Measures the cold path (no semantic cache) end-to-end per language and validates
 against SLA budgets:
@@ -48,7 +48,7 @@ def load_queries(lang: str, n: int) -> list[str]:
 
 async def run_bench(max_queries: int = 20, sla_ms: float = 200.0):
     print("\n" + "=" * 76)
-    print(f"   COLD-START SLA BENCHMARK — {len(config.LANGUAGES)} LANGUAGES (cache bypassed)")
+    print(f"   COLD-START SLA BENCHMARK â€” {len(config.LANGUAGES)} LANGUAGES (cache bypassed)")
     print("=" * 76)
 
     orchestrator = get_orchestrator()
@@ -63,7 +63,7 @@ async def run_bench(max_queries: int = 20, sla_ms: float = 200.0):
         declined = 0
         for q in queries:
             resp = await orchestrator.execute(
-                QueryRequest(text=q, language_hint=lang), bypass_cache=True
+                QueryRequest(text=q, language_hint=lang, generation_mode="extractive"), bypass_cache=True
             )
             totals.append(resp.total_latency_ms)
             retr.append(resp.retrieval_latency_ms)
@@ -118,7 +118,7 @@ def _render_report(results: dict, passes: int, total_lang: int, sla_ms: float) -
         f"| {v['declined']} | {'PASS' if v['sla_pass'] else 'FAIL'} |\n"
         for lang, v in results.items()
     )
-    return f"""# HH Goa 2026 — Cold-Start Multilingual SLA Benchmark
+    return f"""# HH Goa 2026 â€” Cold-Start Multilingual SLA Benchmark
 
 **Mode**: semantic cache bypassed (true cold path) | **Queries per language**: {list(results.values())[0]['queries'] if results else 0}
 **SLA**: Cold post-STT pipeline < {sla_ms:.0f}ms | Retrieval < 50ms
