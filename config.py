@@ -64,7 +64,7 @@ FAISS_HNSW_M = 32
 FAISS_HNSW_EF_SEARCH = 64
 FAISS_BUILD_THREADS = int(os.getenv("FAISS_BUILD_THREADS", 12))
 RRF_K = 60
-TOP_K_RETRIEVAL = 8  # Widen recall so the answer passage lands inside LLM context
+TOP_K_RETRIEVAL = 12  # Widen recall so the answer passage lands inside LLM context
 
 # ==========================================
 # 4. CROSS-ENCODER RERANKER
