@@ -64,7 +64,7 @@ FAISS_HNSW_M = 32
 FAISS_HNSW_EF_SEARCH = 64
 FAISS_BUILD_THREADS = int(os.getenv("FAISS_BUILD_THREADS", 12))
 RRF_K = 60
-TOP_K_RETRIEVAL = 5
+TOP_K_RETRIEVAL = 8  # Widen recall so the answer passage lands inside LLM context
 
 # ==========================================
 # 4. CROSS-ENCODER RERANKER
@@ -97,8 +97,9 @@ TTS_ENABLED = True
 # 7. GROQ LLM CONFIG
 # ==========================================
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
-GROQ_MODEL = "llama-3.1-8b-instant"
-GROQ_MAX_TOKENS = 256
+GROQ_MODEL = "qwen/qwen3.6-27b"  # Strong multilingual QA; reasoning disabled for latency
+GROQ_REASONING_EFFORT = "none"  # Qwen3.6: bypass the <think> block for fast grounded answers
+GROQ_MAX_TOKENS = 320
 GROQ_TEMPERATURE = 0.1  # Low temp for grounded factual answers
 LLM_ENABLED = bool(GROQ_API_KEY)  # Auto-enable if key present
 

@@ -29,12 +29,18 @@ RULES:
 7. Do NOT add disclaimers, preambles, or meta-commentary."""
 
 def build_grounded_prompt(query: str, retrieved_chunks: List[Dict[str, Any]], lang_code: str = "en") -> str:
-    """Build a grounded prompt with numbered context passages."""
+    """Build a grounded prompt with numbered context passages (capped context budget)."""
     context_parts = []
-    for i, chunk in enumerate(retrieved_chunks[:5]):
+    budget = 4000  # chars — keeps prompt fast while surfacing more evidence
+    used = 0
+    for i, chunk in enumerate(retrieved_chunks[:config.TOP_K_RETRIEVAL]):
         text = chunk.get("text", "").strip()
-        if text:
-            context_parts.append(f"[S{i+1}] {text}")
+        if not text:
+            continue
+        if used + len(text) > budget:
+            continue
+        context_parts.append(f"[S{i+1}] {text}")
+        used += len(text)
 
     context_block = "\n\n".join(context_parts)
 
@@ -100,6 +106,7 @@ class GroqLLMGenerator:
                 max_tokens=max_tok,
                 temperature=temp,
                 top_p=0.9,
+                reasoning_effort=config.GROQ_REASONING_EFFORT,
                 stream=False,
             )
             elapsed_ms = (time.perf_counter() - t0) * 1000

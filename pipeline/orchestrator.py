@@ -595,6 +595,45 @@ class RAGOrchestrator:
         # =============================================================
         t_post = time.perf_counter()
         is_grounded, overlap_ratio = verify_grounding(answer, fused_hits)
+
+        # LLM safety net: if the LLM answer cannot be attributed to the retrieved
+        # passages (hallucinated), drop it and fall back to extractive TextRank.
+        # An explicit "insufficient context" refusal is treated as authoritative
+        # (the LLM is the best semantic judge that the evidence can't answer the
+        # question) and flows straight to the decline path below.
+        refused = actual_gen_mode == "llm" and answer and any(
+            k in answer.lower() for k in (
+                "does not contain sufficient", "insufficient information",
+                "cannot answer", "cannot determine", "not enough information",
+            )
+        )
+        if not is_grounded and actual_gen_mode == "llm" and answer and not refused:
+            synth_result = await self.harness.call_tool(
+                "textrank_synthesis",
+                query=query_text, retrieved_chunks=fused_hits, embedder=None, max_sentences=2
+            )
+            if synth_result.ok and synth_result.data:
+                tr_grounded, tr_overlap = verify_grounding(synth_result.data, fused_hits)
+                if tr_grounded:
+                    answer = synth_result.data
+                    actual_gen_mode = "extractive"
+                    is_grounded, overlap_ratio = True, tr_overlap
+                    timings.append(StageTiming(
+                        stage="textrank_context_synthesis", ms=synth_result.latency_ms, success=True,
+                        details=("LLM could not ground the answer — verified TextRank substituted"
+                                 if refused else "LLM answer ungrounded — fell back to TextRank")
+                    ))
+                else:
+                    timings.append(StageTiming(
+                        stage="textrank_context_synthesis", ms=synth_result.latency_ms, success=False,
+                        details="No grounded extractive answer available either"
+                    ))
+            else:
+                timings.append(StageTiming(
+                    stage="textrank_context_synthesis", ms=synth_result.latency_ms, success=False,
+                    details=f"TextRank failed: {synth_result.error if not synth_result.ok else 'empty'}"
+                ))
+
         guardrails.is_grounded = is_grounded
         guardrails.grounding_overlap = round(overlap_ratio, 4)
 
@@ -608,13 +647,19 @@ class RAGOrchestrator:
             details=f"Attribution Overlap: {overlap_ratio:.2%} ({actual_gen_mode})"
         ))
 
-        if not is_grounded and actual_gen_mode == "extractive":
+        # Unverifiable answer → decline. Prefer zero-hallucination over guessing.
+        if not is_grounded:
+            if refused:
+                guardrails.decline_reason_code = "NO_RELEVANT_CONTEXT"
+                decline_reason = f"LLM_REPORTED_NO_CONTEXT ({overlap_ratio:.2%})"
+            else:
+                guardrails.decline_reason_code = "LOW_CONFIDENCE"
+                decline_reason = f"LOW_GROUNDING ({overlap_ratio:.2%})"
             guardrails.declined = True
-            guardrails.decline_reason_code = "LOW_CONFIDENCE"
             return QueryResponse(
                 query=query_text, transcript=transcript, detected_language=lang_code,
-                answer=get_decline_response(lang_code, "LOW_CONFIDENCE"),
-                is_declined=True, decline_reason=f"LOW_GROUNDING ({overlap_ratio:.2%})",
+                answer=get_decline_response(lang_code, guardrails.decline_reason_code),
+                is_declined=True, decline_reason=decline_reason,
                 guardrails=guardrails, stage_timings=timings,
                 total_latency_ms=round((time.perf_counter() - start_t) * 1000, 2),
                 retrieval_latency_ms=retrieval_latency, generation_mode=actual_gen_mode,
