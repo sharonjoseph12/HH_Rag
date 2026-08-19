@@ -618,7 +618,13 @@ function stopMic(){
   $('micBtn').innerHTML='🎤';
 }
 async function toggleMic(){
-  if(recorder&&recorder.state==='recording'){const blob=await new Promise(res=>recorder.onstop=()=>res(new Blob(chunks,{type:'audio/wav'})));stopMic();chunks=[];submit(null,false,blob);return}
+  if(recorder&&recorder.state==='recording'){
+    const blob=await new Promise(res=>{
+      recorder.addEventListener('stop',()=>res(new Blob(chunks,{type:'audio/wav'})),{once:true});
+      recorder.stop();
+    });
+    stopMic();chunks=[];submit(null,false,blob);return;
+  }
   try{
     const stream=await navigator.mediaDevices.getUserMedia({audio:true});
     audioCtx=new (window.AudioContext||window.webkitAudioContext)();
