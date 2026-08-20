@@ -1,13 +1,15 @@
 .git
-__pycache__
-*.pyc
+.gitignore
 .env
 venv/
-.ipynb_checkpoints/
-.DS_Store
+__pycache__/
+**/__pycache__/
+*.pyc
 *.log
-data/raw/
-data/processed/*.parquet
-benchmark/results/
-.agents/
-.gemini/
+e2e_out.txt
+# Dead ONNX experiment (not used at runtime)
+data/onnx_models/e5_small.onnx
+data/onnx_models/e5_small.onnx.data
+# Local benchmark scratch
+benchmark/results/*
+!benchmark/results/*.md
