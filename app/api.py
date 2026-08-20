@@ -131,6 +131,25 @@ async def process_query(
     return response
 
 
+@app.post("/tts")
+async def tts_synthesis(payload: dict):
+    """Async voice for the UI's voice-after-answer pipeline.
+
+    Synthesizes Sarvam TTS for arbitrary text so the browser can render the text
+    answer instantly and stream in the voice afterwards (10+s TTS no longer blocks
+    the answer).
+    """
+    text = (payload.get("text") or "").strip()
+    lang = payload.get("language_hint") or "hi"
+    if not text:
+        raise HTTPException(400, "text is required")
+    orchestrator = get_orchestrator()
+    audio = await orchestrator.synthesize_speech(text, lang)
+    if not audio:
+        raise HTTPException(503, "TTS synthesis unavailable")
+    return {"audio_base64": audio, "language": lang}
+
+
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon():
     svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🌴</text></svg>'

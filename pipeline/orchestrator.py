@@ -477,7 +477,7 @@ class RAGOrchestrator:
         # =============================================================
         if not bypass_cache:
             t_cache = time.perf_counter()
-            cached = self.cache.lookup(query_vec, query_text)
+            cached = self.cache.lookup(query_vec, query_text, lang=lang_code)
             cache_ms = round((time.perf_counter() - t_cache) * 1000, 2)
 
             if cached is not None:
@@ -487,9 +487,32 @@ class RAGOrchestrator:
                     details=f"CACHE HIT (sim: {cached.get('_cache_similarity', 0):.4f})"
                 ))
                 cached_resp = cached.get("_response_data", {})
+                cached_answer = cached_resp.get("answer", "")
+
+                # Voice on cache hits: audio is NOT cached (keeps the LRU lean),
+                # so re-synthesize the stored answer on demand when TTS is requested.
+                audio_b64 = None
+                tts_ms = 0.0
+                if request.enable_tts and config.TTS_ENABLED and _get_tts():
+                    tts_result = await self.harness.call_tool(
+                        "sarvam_tts_synthesis", answer=cached_answer, lang_code=lang_code
+                    )
+                    tts_ms = tts_result.latency_ms
+                    if tts_result.ok and tts_result.data and tts_result.data.get("audio_base64"):
+                        audio_b64 = tts_result.data["audio_base64"]
+                        timings.append(StageTiming(
+                            stage="sarvam_tts_synthesis", ms=tts_ms, success=True,
+                            details=f"Sarvam {config.SARVAM_TTS_MODEL} (cache-hit voice)"
+                        ))
+                    else:
+                        timings.append(StageTiming(
+                            stage="sarvam_tts_synthesis", ms=tts_ms, success=False,
+                            details=tts_result.error_message or "TTS unavailable (no audio returned)"
+                        ))
+
                 return QueryResponse(
                     query=query_text, transcript=transcript, detected_language=lang_code,
-                    answer=cached_resp.get("answer", ""), is_declined=False,
+                    answer=cached_answer, is_declined=False,
                     top_chunks=[RetrievedChunk(**c) for c in cached_resp.get("top_chunks", [])],
                     guardrails=GuardrailFlags(**cached_resp.get("guardrails", {})),
                     stage_timings=timings,
@@ -497,6 +520,8 @@ class RAGOrchestrator:
                     retrieval_latency_ms=cache_ms,
                     generation_mode=cached_resp.get("generation_mode", gen_mode),
                     llm_tokens_used=cached_resp.get("llm_tokens_used", 0),
+                    audio_response_base64=audio_b64,
+                    tts_latency_ms=tts_ms,
                 )
             else:
                 get_metrics().record_cache(hit=False)
@@ -887,9 +912,25 @@ class RAGOrchestrator:
                     "generation_mode": actual_gen_mode,
                     "llm_tokens_used": llm_tokens,
                 }
-            })
+            }, lang=lang_code)
 
         return response
+
+    async def synthesize_speech(self, text: str, lang_code: str) -> Optional[str]:
+        """Async TTS for the UI's voice-after-answer pipeline.
+
+        Returns base64 WAV audio, or None if TTS is disabled/unavailable.
+        Decouples voice latency from answer latency: the UI calls this after the
+        text answer has already rendered.
+        """
+        if not (config.TTS_ENABLED and _get_tts()):
+            return None
+        result = await self.harness.call_tool(
+            "sarvam_tts_synthesis", answer=text, lang_code=lang_code
+        )
+        if result.ok and result.data and result.data.get("audio_base64"):
+            return result.data["audio_base64"]
+        return None
 
 
 _ORCHESTRATOR = None

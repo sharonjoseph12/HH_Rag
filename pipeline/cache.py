@@ -21,6 +21,7 @@ class SemanticCache:
         # OrderedDict for LRU eviction
         self._cache: collections.OrderedDict[str, Dict[str, Any]] = collections.OrderedDict()
         self._embeddings: collections.OrderedDict[str, np.ndarray] = collections.OrderedDict()
+        self._langs: collections.OrderedDict[str, str] = collections.OrderedDict()
         # Stats
         self.hits = 0
         self.misses = 0
@@ -28,9 +29,11 @@ class SemanticCache:
     def _make_key(self, query_text: str) -> str:
         return query_text.strip().lower()
 
-    def lookup(self, query_vec: np.ndarray, query_text: str = "") -> Optional[Dict[str, Any]]:
+    def lookup(self, query_vec: np.ndarray, query_text: str = "", lang: str = "") -> Optional[Dict[str, Any]]:
         """
         Check if a semantically similar query exists in cache.
+        Language-aware: a cached answer is only returned for the SAME language,
+        so a Hindi user never receives a Bengali-script answer (and vice versa).
         Returns cached response dict or None.
         """
         if not self._embeddings:
@@ -51,9 +54,14 @@ class SemanticCache:
 
         if max_sim >= self.similarity_threshold:
             hit_key = cached_keys[max_idx]
+            if lang and self._langs.get(hit_key) and self._langs.get(hit_key) != lang:
+                # Cross-language near-duplicate: do NOT serve the other-language answer.
+                self.misses += 1
+                return None
             # Move to end (most recently used)
             self._cache.move_to_end(hit_key)
             self._embeddings.move_to_end(hit_key)
+            self._langs.move_to_end(hit_key)
             self.hits += 1
             cached = dict(self._cache[hit_key])
             cached["_cache_hit"] = True
@@ -63,7 +71,7 @@ class SemanticCache:
         self.misses += 1
         return None
 
-    def store(self, query_vec: np.ndarray, query_text: str, response_data: Dict[str, Any]):
+    def store(self, query_vec: np.ndarray, query_text: str, response_data: Dict[str, Any], lang: str = ""):
         """Store a query-response pair in the cache."""
         key = self._make_key(query_text)
         if not key:
@@ -76,9 +84,11 @@ class SemanticCache:
         while len(self._cache) >= self.max_size:
             self._cache.popitem(last=False)
             self._embeddings.popitem(last=False)
+            self._langs.popitem(last=False)
 
         self._cache[key] = response_data
         self._embeddings[key] = query_vec.copy()
+        self._langs[key] = lang
 
     def get_stats(self) -> Dict[str, Any]:
         total = self.hits + self.misses
