@@ -6,6 +6,7 @@ Provides structured error envelopes, fallback chains, and telemetry at every bou
 
 import asyncio
 import functools
+import random
 import time
 import traceback
 from dataclasses import dataclass, field
@@ -39,37 +40,80 @@ class StageResult:
         return self.status == StageStatus.SUCCESS
 
 
+class CircuitState(str, Enum):
+    """Three-state circuit breaker state machine."""
+    CLOSED = "CLOSED"          # normal operation; failures counted
+    OPEN = "OPEN"              # fail-fast; no calls allowed until backoff elapses
+    HALF_OPEN = "HALF_OPEN"    # probe period after backoff; one success closes
+
+
 class CircuitBreaker:
     """
-    Per-stage circuit breaker. Opens after `failure_threshold` consecutive failures.
-    Auto-resets after `recovery_timeout` seconds.
+    Stateful per-stage circuit breaker (CLOSED -> OPEN -> HALF_OPEN -> CLOSED).
+
+    - Opens after `failure_threshold` consecutive failures.
+    - While OPEN, requests fail fast (CIRCUIT_OPEN) so a down external service
+      can't stall the pipeline.
+    - After a jittered exponential backoff, a HALF_OPEN probe is allowed;
+      success closes the circuit, failure reopens it with doubled backoff.
     """
-    def __init__(self, failure_threshold: int = 3, recovery_timeout: float = 30.0):
+    def __init__(self, failure_threshold: int = 3, recovery_timeout: float = 30.0,
+                 max_timeout: float = 300.0, jitter: float = 0.2):
         self.failure_threshold = failure_threshold
-        self.recovery_timeout = recovery_timeout
+        self.base_timeout = recovery_timeout
+        self.max_timeout = max_timeout
+        self.jitter = jitter
+        self.state = CircuitState.CLOSED
         self.consecutive_failures = 0
-        self.last_failure_time: float = 0.0
-        self.is_open = False
+        self._backoff = float(recovery_timeout)
+        self._opened_at: float = 0.0
+
+    def _next_backoff(self) -> float:
+        doubled = min(self._backoff * 2 * (1.0 + self.jitter), self.max_timeout)
+        return max(self.base_timeout, doubled)
+
+    def allow_request(self) -> bool:
+        now = time.monotonic()
+        if self.state == CircuitState.CLOSED:
+            return True
+        if self.state == CircuitState.OPEN:
+            if (now - self._opened_at) >= self._backoff:
+                # Probe the service with a trial request.
+                self.state = CircuitState.HALF_OPEN
+                return True
+            return False
+        # HALF_OPEN: allow the probe(s) through.
+        return True
 
     def record_success(self):
+        if self.state == CircuitState.HALF_OPEN:
+            self.state = CircuitState.CLOSED
+            self._backoff = float(self.base_timeout)
         self.consecutive_failures = 0
-        self.is_open = False
 
     def record_failure(self):
         self.consecutive_failures += 1
-        self.last_failure_time = time.monotonic()
-        if self.consecutive_failures >= self.failure_threshold:
-            self.is_open = True
+        now = time.monotonic()
+        if self.state == CircuitState.HALF_OPEN:
+            # Probe failed -> reopen with doubled jittered backoff.
+            self.state = CircuitState.OPEN
+            self._opened_at = now
+            self._backoff = self._next_backoff()
+        elif self.consecutive_failures >= self.failure_threshold:
+            self.state = CircuitState.OPEN
+            self._opened_at = now
+            self._backoff = float(self.base_timeout)
 
-    def allow_request(self) -> bool:
-        if not self.is_open:
-            return True
-        # Check if recovery timeout elapsed
-        if (time.monotonic() - self.last_failure_time) >= self.recovery_timeout:
-            self.is_open = False
-            self.consecutive_failures = 0
-            return True
-        return False
+    @property
+    def is_open(self) -> bool:
+        return self.state == CircuitState.OPEN
+
+    def telemetry(self) -> Dict[str, Any]:
+        return {
+            "state": self.state.value,
+            "consecutive_failures": self.consecutive_failures,
+            "backoff_s": round(self._backoff, 1),
+        }
 
 
 @dataclass
@@ -108,6 +152,8 @@ class PipelineHarness:
         fallback_fn: Optional[Callable] = None,
         failure_threshold: int = 3,
         recovery_timeout: float = 30.0,
+        max_circuit_timeout: float = 300.0,
+        circuit_jitter: float = 0.2,
     ):
         """Register a pipeline stage as a callable tool."""
         self._tools[name] = ToolSpec(
@@ -116,7 +162,8 @@ class PipelineHarness:
             max_retries=max_retries,
             timeout_ms=timeout_ms,
             is_async=is_async,
-            circuit_breaker=CircuitBreaker(failure_threshold, recovery_timeout),
+            circuit_breaker=CircuitBreaker(failure_threshold, recovery_timeout,
+                                           max_circuit_timeout, circuit_jitter),
             fallback_fn=fallback_fn,
         )
 
@@ -146,6 +193,12 @@ class PipelineHarness:
         attempt_latencies = []
         last_error = None
 
+        try:
+            from pipeline.metrics import get_metrics
+            _publish = lambda: get_metrics().set_circuit(name, spec.circuit_breaker.telemetry()["state"])
+        except Exception:  # noqa: BLE001
+            _publish = lambda: None
+
         for attempt in range(spec.max_retries + 1):
             t0 = time.perf_counter()
             try:
@@ -162,6 +215,7 @@ class PipelineHarness:
                 elapsed_ms = (time.perf_counter() - t0) * 1000
                 attempt_latencies.append(round(elapsed_ms, 2))
                 spec.circuit_breaker.record_success()
+                _publish()
 
                 return StageResult(
                     stage_name=name,
@@ -210,6 +264,7 @@ class PipelineHarness:
                 pass
 
         total_ms = sum(attempt_latencies) if attempt_latencies else 0.0
+        _publish()
         return StageResult(
             stage_name=name,
             status=StageStatus.TIMEOUT if "Timeout" in (last_error or "") else StageStatus.FAILED,
@@ -222,3 +277,10 @@ class PipelineHarness:
 
     def get_tool_names(self) -> List[str]:
         return list(self._tools.keys())
+
+    def circuit_telemetry(self) -> Dict[str, Any]:
+        """Expose per-tool circuit-breaker state for /health and /metrics."""
+        return {
+            name: spec.circuit_breaker.telemetry()
+            for name, spec in self._tools.items()
+        }

@@ -12,8 +12,9 @@ Benchmarks:
   1. benchmark_300 (extractive)   -> LATENCY_REPORT.md       (speed-mode SLA: P50/P70/P100)
   2. run_cold_start_bench         -> cold_start_benchmark.md (15-lang cold SLA)
   3. run_speed_bench              -> throughput QPS
-  4. benchmark_llm                -> accuracy-mode latency   (requires GROQ_API_KEY)
-  5. rag_eval                     -> rag_eval_report.md      (MRR/Recall/Faithfulness)
+  4. ablation_chunking            -> ablation_chunking_report.md (chunking strategy ablation)
+  5. benchmark_llm                -> accuracy-mode latency   (requires GROQ_API_KEY)
+  6. rag_eval                     -> rag_eval_report.md      (MRR/Recall/Faithfulness)
 """
 
 import argparse
@@ -56,6 +57,7 @@ def main() -> None:
     run("benchmark.benchmark_300", [str(args.speed_count), "extractive"])
     run("benchmark.run_cold_start_bench", [])
     run("benchmark.run_speed_bench", ["200"])
+    run("benchmark.ablation_chunking", ["20", "3000"])
 
     if not (args.speed_only or args.skip_accuracy):
         # Accuracy mode (Groq LLM) + RAG quality
@@ -64,7 +66,8 @@ def main() -> None:
 
     print("\n[OK] Full benchmark suite complete. Reports:")
     for p in ["LATENCY_REPORT.md", "rag_eval_report.md",
-              "benchmark/results/cold_start_benchmark.md"]:
+              "benchmark/results/cold_start_benchmark.md",
+              "benchmark/results/ablation_chunking_report.md"]:
         if (BASE_DIR / p).exists():
             print(f"   - {p}")
 

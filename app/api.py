@@ -66,6 +66,40 @@ def health_check():
     }
 
 
+@app.get("/livez")
+def liveness():
+    """K8s liveness probe: process is up."""
+    return {"status": "alive"}
+
+
+@app.get("/readyz")
+def readiness():
+    """K8s readiness probe: verifies every index is resident and the pipeline is warm."""
+    orch = get_orchestrator()
+    indexes = orch.index_manager.verify_preloaded()
+    all_loaded = all(s is not None for s in indexes.values())
+    if not all_loaded:
+        missing = [lang for lang, s in indexes.items() if s is None]
+        return JSONResponse(
+            status_code=503,
+            content={"status": "not_ready", "missing_indexes": missing},
+        )
+    return {
+        "status": "ready",
+        "indexes_loaded": all_loaded,
+        "languages": list(indexes.keys()),
+        "circuit_breakers": orch.harness.circuit_telemetry(),
+    }
+
+
+@app.get("/metrics")
+def metrics():
+    """Prometheus-format metrics (histograms, counters, gauges)."""
+    from fastapi.responses import PlainTextResponse
+    from pipeline.metrics import get_metrics
+    return PlainTextResponse(get_metrics().render())
+
+
 @app.get("/cache-stats")
 def cache_stats():
     cache = get_semantic_cache()

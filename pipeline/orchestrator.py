@@ -36,6 +36,7 @@ from guardrails.post_generation import (
     verify_grounding, get_decline_response, scan_chunks_safety, apply_confidence_caveat
 )
 from guardrails.prompt_guard import get_prompt_guard, fast_suspicion_score
+from pipeline.metrics import get_metrics
 from stt.sarvam_client import get_stt_client
 
 # Lazy imports for optional modules
@@ -114,7 +115,40 @@ class RAGOrchestrator:
 
         self._verify_preload()
 
+        # Preload the cross-encoder at startup (LLM modes) so the first hybrid
+        # query never pays the ~2-3s model load. Speed mode ignores it.
+        if config.RERANKER_ENABLED and _get_reranker() is not None:
+            print("[startup] Cross-encoder preloaded (LLM accuracy modes)")
+
         self._register_tools()
+        self._warmup()
+
+    def _warmup(self):
+        """Dummy query through the local pipeline to pre-compile CUDA/DirectML
+        kernels so the first real user query is not a cold start. Loop-safe:
+        scheduled as a background task when constructed inside a running loop."""
+        try:
+            import asyncio
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                loop = None
+            if loop is not None:
+                loop.create_task(self._run_warmup())
+            else:
+                asyncio.run(self._run_warmup())
+        except Exception as exc:  # noqa: BLE001
+            print(f"[startup] warmup skipped ({exc!r})")
+
+    async def _run_warmup(self):
+        try:
+            await self.execute(
+                QueryRequest(text="warmup", language_hint="en", generation_mode="extractive"),
+                bypass_cache=True,
+            )
+            print("[startup] pipeline warmup complete")
+        except Exception as exc:  # noqa: BLE001
+            print(f"[startup] warmup query failed ({exc!r})")
 
     def _verify_preload(self):
         """Assert every language index + BM25 model is resident before serving,
@@ -151,6 +185,45 @@ class RAGOrchestrator:
         self.harness.register_tool(
             "textrank_synthesis", extract_top_salient_sentences,
             max_retries=0, timeout_ms=2000, is_async=False,
+        )
+        # External services — timeout + circuit breaker enforced by the harness.
+        # On failure the orchestrator degrades gracefully (TextRank for the LLM,
+        # raw query for expansion, no audio for TTS).
+        def _groq_synth(query, retrieved_chunks, lang_code):
+            llm = _get_llm()
+            if llm is None:
+                raise RuntimeError("LLM unavailable (no GROQ_API_KEY)")
+            return llm.generate(query, retrieved_chunks, lang_code)
+        self.harness.register_tool(
+            "groq_llm_synthesis", _groq_synth,
+            max_retries=1, timeout_ms=config.GROQ_SYNTH_TIMEOUT_MS, is_async=False,
+            failure_threshold=config.CB_FAILURE_THRESHOLD,
+            recovery_timeout=config.CB_BASE_TIMEOUT_S,
+            max_circuit_timeout=config.CB_MAX_TIMEOUT_S,
+        )
+        def _groq_expand(query, lang_code):
+            llm = _get_llm()
+            if llm is None:
+                raise RuntimeError("LLM unavailable (no GROQ_API_KEY)")
+            return llm.expand_query(query, lang_code)
+        self.harness.register_tool(
+            "groq_query_expansion", _groq_expand,
+            max_retries=0, timeout_ms=config.GROQ_EXPAND_TIMEOUT_MS, is_async=False,
+            failure_threshold=config.CB_FAILURE_THRESHOLD,
+            recovery_timeout=config.CB_BASE_TIMEOUT_S,
+            max_circuit_timeout=config.CB_MAX_TIMEOUT_S,
+        )
+        def _tts_synth(answer, lang_code):
+            tts = _get_tts()
+            if tts is None:
+                raise RuntimeError("TTS unavailable")
+            return tts.synthesize(answer, lang_code)
+        self.harness.register_tool(
+            "sarvam_tts_synthesis", _tts_synth,
+            max_retries=1, timeout_ms=config.SARVAM_TTS_TIMEOUT_MS, is_async=False,
+            failure_threshold=config.CB_FAILURE_THRESHOLD,
+            recovery_timeout=config.CB_BASE_TIMEOUT_S,
+            max_circuit_timeout=config.CB_MAX_TIMEOUT_S,
         )
 
     async def execute(self, request: QueryRequest, bypass_cache: bool = False) -> QueryResponse:
@@ -322,29 +395,28 @@ class RAGOrchestrator:
         # =============================================================
         retrieval_query = query_text
         expanded_query = ""
-        if gen_mode in ("hybrid", "llm"):
-            llm_for_expand = _get_llm()
-            if llm_for_expand:
-                t_exp = time.perf_counter()
-                try:
-                    expanded_query = await asyncio.to_thread(
-                        llm_for_expand.expand_query, query_text, lang_code
+        if gen_mode in ("hybrid", "llm") and _get_llm():
+            t_exp = time.perf_counter()
+            exp_result = await self.harness.call_tool(
+                "groq_query_expansion", query=query_text, lang_code=lang_code
+            )
+            exp_ms = round((time.perf_counter() - t_exp) * 1000, 2)
+            expanded_query = exp_result.data if exp_result.ok else ""
+            if expanded_query and expanded_query != query_text and len(expanded_query) < 500:
+                retrieval_query = expanded_query
+                timings.append(StageTiming(
+                    stage="groq_query_expansion", ms=exp_ms, success=True,
+                    details=f"{config.GROQ_MODEL} -> {len(retrieval_query)} chars"
+                ))
+            else:
+                expanded_query = ""
+                timings.append(StageTiming(
+                    stage="groq_query_expansion", ms=exp_ms, success=False,
+                    details=(
+                        exp_result.error_message[:80]
+                        if not exp_result.ok else "Expansion unavailable — using raw query"
                     )
-                except Exception as e:  # noqa: BLE001
-                    expanded_query = ""
-                exp_ms = round((time.perf_counter() - t_exp) * 1000, 2)
-                if expanded_query and expanded_query != query_text and len(expanded_query) < 500:
-                    retrieval_query = expanded_query
-                    timings.append(StageTiming(
-                        stage="groq_query_expansion", ms=exp_ms, success=True,
-                        details=f"{config.GROQ_MODEL} -> {len(retrieval_query)} chars"
-                    ))
-                else:
-                    expanded_query = ""
-                    timings.append(StageTiming(
-                        stage="groq_query_expansion", ms=exp_ms, success=False,
-                        details="Expansion unavailable — using raw query"
-                    ))
+                ))
 
         # =============================================================
         # STAGE 4: Query Vector Embedding
@@ -409,6 +481,7 @@ class RAGOrchestrator:
             cache_ms = round((time.perf_counter() - t_cache) * 1000, 2)
 
             if cached is not None:
+                get_metrics().record_cache(hit=True)
                 timings.append(StageTiming(
                     stage="semantic_cache_lookup", ms=cache_ms, success=True,
                     details=f"CACHE HIT (sim: {cached.get('_cache_similarity', 0):.4f})"
@@ -426,6 +499,7 @@ class RAGOrchestrator:
                     llm_tokens_used=cached_resp.get("llm_tokens_used", 0),
                 )
             else:
+                get_metrics().record_cache(hit=False)
                 timings.append(StageTiming(
                     stage="semantic_cache_lookup", ms=cache_ms, success=True, details="CACHE MISS"
                 ))
@@ -597,35 +671,32 @@ class RAGOrchestrator:
         actual_gen_mode = gen_mode
 
         # Try LLM first if enabled
-        if gen_mode in ("hybrid", "llm"):
-            llm = _get_llm()
-            if llm:
-                t_llm = time.perf_counter()
-                try:
-                    llm_result = await asyncio.to_thread(
-                        llm.generate, query_text, fused_hits, lang_code
-                    )
-                    llm_ms = round((time.perf_counter() - t_llm) * 1000, 2)
-
-                    if llm_result.get("answer") and not llm_result.get("error"):
-                        answer = llm_result["answer"]
-                        llm_tokens = llm_result.get("tokens_used", 0)
-                        actual_gen_mode = "llm"
-                        timings.append(StageTiming(
-                            stage="groq_llm_synthesis", ms=llm_ms, success=True,
-                            details=f"Groq {config.GROQ_MODEL} | {llm_tokens} tokens | {llm_result.get('completion_tokens', 0)} gen"
-                        ))
-                    else:
-                        timings.append(StageTiming(
-                            stage="groq_llm_synthesis", ms=llm_ms, success=False,
-                            details=f"LLM error: {llm_result.get('error', 'unknown')} — falling back to TextRank"
-                        ))
-                except Exception as e:
-                    llm_ms = round((time.perf_counter() - t_llm) * 1000, 2)
+        if gen_mode in ("hybrid", "llm") and _get_llm():
+            llm_result = await self.harness.call_tool(
+                "groq_llm_synthesis",
+                query=query_text, retrieved_chunks=fused_hits, lang_code=lang_code,
+            )
+            llm_ms = llm_result.latency_ms
+            if llm_result.ok and llm_result.data:
+                llm_payload = llm_result.data
+                if llm_payload.get("answer") and not llm_payload.get("error"):
+                    answer = llm_payload["answer"]
+                    llm_tokens = llm_payload.get("tokens_used", 0)
+                    actual_gen_mode = "llm"
+                    timings.append(StageTiming(
+                        stage="groq_llm_synthesis", ms=llm_ms, success=True,
+                        details=f"Groq {config.GROQ_MODEL} | {llm_tokens} tokens | {llm_payload.get('completion_tokens', 0)} gen"
+                    ))
+                else:
                     timings.append(StageTiming(
                         stage="groq_llm_synthesis", ms=llm_ms, success=False,
-                        details=f"Exception: {e} — falling back to TextRank"
+                        details=f"LLM error: {llm_payload.get('error', 'unknown')} — falling back to TextRank"
                     ))
+            else:
+                timings.append(StageTiming(
+                    stage="groq_llm_synthesis", ms=llm_ms, success=False,
+                    details=f"{llm_result.error_message or llm_result.status.value} — falling back to TextRank"
+                ))
 
         # Fallback to TextRank extractive
         if not answer:
@@ -747,32 +818,22 @@ class RAGOrchestrator:
         # =============================================================
         audio_b64 = None
         tts_ms = 0.0
-        if request.enable_tts and config.TTS_ENABLED:
-            tts = _get_tts()
-            if tts:
-                t_tts = time.perf_counter()
-                try:
-                    tts_result = await asyncio.to_thread(
-                        tts.synthesize, answer, lang_code
-                    )
-                    tts_ms = round((time.perf_counter() - t_tts) * 1000, 2)
-                    if tts_result.get("audio_base64") and not tts_result.get("error"):
-                        audio_b64 = tts_result["audio_base64"]
-                        timings.append(StageTiming(
-                            stage="sarvam_tts_synthesis", ms=tts_ms, success=True,
-                            details=f"Sarvam {config.SARVAM_TTS_MODEL} | {config.SARVAM_TTS_SPEAKER} | {lang_code}"
-                        ))
-                    else:
-                        timings.append(StageTiming(
-                            stage="sarvam_tts_synthesis", ms=tts_ms, success=False,
-                            details=f"TTS error: {tts_result.get('error', 'unknown')}"
-                        ))
-                except Exception as e:
-                    tts_ms = round((time.perf_counter() - t_tts) * 1000, 2)
-                    timings.append(StageTiming(
-                        stage="sarvam_tts_synthesis", ms=tts_ms, success=False,
-                        details=f"TTS exception: {e}"
-                    ))
+        if request.enable_tts and config.TTS_ENABLED and _get_tts():
+            tts_result = await self.harness.call_tool(
+                "sarvam_tts_synthesis", answer=answer, lang_code=lang_code
+            )
+            tts_ms = tts_result.latency_ms
+            if tts_result.ok and tts_result.data and tts_result.data.get("audio_base64"):
+                audio_b64 = tts_result.data["audio_base64"]
+                timings.append(StageTiming(
+                    stage="sarvam_tts_synthesis", ms=tts_ms, success=True,
+                    details=f"Sarvam {config.SARVAM_TTS_MODEL} | {config.SARVAM_TTS_SPEAKER} | {lang_code}"
+                ))
+            else:
+                timings.append(StageTiming(
+                    stage="sarvam_tts_synthesis", ms=tts_ms, success=False,
+                    details=tts_result.error_message or "TTS unavailable (no audio returned)"
+                ))
 
         # =============================================================
         # BUILD RESPONSE
@@ -809,7 +870,14 @@ class RAGOrchestrator:
             tts_latency_ms=tts_ms,
         )
 
-        # Cache store
+        # Telemetry
+        metrics = get_metrics()
+        metrics.observe_pipeline(total_latency)
+        for st in timings:
+            metrics.observe_stage(st.stage, st.ms)
+        if guardrails.declined:
+            metrics.record_rejection(guardrails.decline_reason_code or "DECLINED")
+
         if not bypass_cache:
             self.cache.store(query_vec, query_text, {
                 "_response_data": {

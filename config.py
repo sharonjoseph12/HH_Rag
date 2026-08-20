@@ -98,10 +98,23 @@ TTS_ENABLED = True
 # ==========================================
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 GROQ_MODEL = "qwen/qwen3.6-27b"  # Strong multilingual QA; reasoning disabled for latency
-GROQ_REASONING_EFFORT = "none"  # Qwen3.6: bypass the <think> block for fast grounded answers
+GROQ_REASONING_EFFORT = "none"  # Qwen3.6: bypass the thinking block for fast grounded answers
 GROQ_MAX_TOKENS = 320
 GROQ_TEMPERATURE = 0.1  # Low temp for grounded factual answers
 LLM_ENABLED = bool(GROQ_API_KEY)  # Auto-enable if key present
+
+# External-service resilience (timeouts + circuit breakers).
+# A synthesis timeout here guards against hung Groq calls; on timeout the
+# pipeline degrades gracefully to deterministic TextRank. Kept above the
+# typical 300-600ms Groq latency so accuracy mode isn't starved; the circuit
+# breaker (not the timeout) is what stops a downed service from cascading.
+GROQ_SYNTH_TIMEOUT_MS = int(os.getenv("GROQ_SYNTH_TIMEOUT_MS", "4000"))
+GROQ_EXPAND_TIMEOUT_MS = int(os.getenv("GROQ_EXPAND_TIMEOUT_MS", "2000"))
+SARVAM_TTS_TIMEOUT_MS = int(os.getenv("SARVAM_TTS_TIMEOUT_MS", "15000"))
+# Circuit breaker: open after N consecutive failures, probe after jittered backoff.
+CB_FAILURE_THRESHOLD = 2
+CB_BASE_TIMEOUT_S = 15.0
+CB_MAX_TIMEOUT_S = 300.0
 
 # ==========================================
 # 8. GENERATION MODE
