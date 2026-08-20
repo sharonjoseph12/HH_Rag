@@ -13,7 +13,7 @@ short_description: 15-language Voice RAG with Neural Prompt-Guard, TTS voice ans
 # 🌴 VAANI — Voice-to-Voice Multilingual Indic RAG Studio
 
 > **Hacker House Goa 2026 · Shortlisting Task 2**
-> Sub-2ms hybrid retrieval · **Speed mode: sub-50ms pipeline (P50 ≈ 26ms, P70 ≈ 32ms)** · **Accuracy mode: Groq LLM fluent cited answers (P50 ≈ 257ms)** · Zero hallucination (faithfulness 1.0) · Neural Prompt-Guard · Sarvam voice I/O · Semantic cache
+> Sub-2ms hybrid retrieval · **Speed mode: sub-50ms pipeline (P50 ≈ 26ms, P70 ≈ 32ms)** · **Accuracy mode: Groq LLM fluent cited answers (P50 ≈ 1.1s)** · Zero hallucination (faithfulness 1.0) · Neural Prompt-Guard · Sarvam voice I/O · Semantic cache
 
 A production-grade **voice-to-voice** Retrieval-Augmented Generation system covering **all 15 languages** of `ai4bharat/MSMARCO-XI` (EN, HI, MR, BN, GU, KN, ML, NE, OR, PA, SA, TA, TE, UR, AS). Speak a question in any of them → get a grounded, cited answer **spoken back to you**. Features a structured **pipeline harness**, a **neural Prompt-Guard shield** (tiered escalation), deterministic zero-hallucination synthesis, and Sarvam TTS voice output.
 
@@ -78,7 +78,7 @@ graph TD
 | **Speed mode — hybrid retrieval** | **P50 3.95ms** (FAISS HNSW + BM25 → RRF, mmap-preloaded) | ^ |
 | **Speed mode — query embedding** | **P50 17.47ms** (SentenceTransformer fast-path, validated identical to encode()) | ^ |
 | **Speed mode — cache hit rate** | **55.7%** (semantic cosine threshold 0.92) | ^ |
-| **Accuracy mode — LLM synthesis latency** | **P50 257ms · P70 416ms · P90 621ms** (Groq `qwen/qwen3.6-27b`, grounded + cited) | `python -m benchmark.benchmark_llm 10 en,hi,ta,bn` |
+| **Accuracy mode — LLM synthesis latency** | **P50 1085ms · P70 1832ms · P90 4114ms** (Groq `qwen/qwen3.6-27b`, query expansion + grounded/cited answer + cross-encoder rerank; answered 29/32, 3 honest declines) | `python -m benchmark.benchmark_llm 8 en,hi,ta,bn` |
 | **RAG quality** | **Faithfulness 1.0/1.0** (all 15 langs), answered 730/750, MRR@10 0.30–0.57, Recall@10 0.51–1.02 | `python -m benchmark.rag_eval 50` |
 | **Cold-start SLA (15 langs, cache-bypassed)** | **15/15 PASS** (Total P50 23–41ms, embed P50 15–28ms, < 200ms SLA) | `python -m benchmark.run_cold_start_bench` |
 | **Throughput** | **49.2 queries/second** (750 queries, cache hot) | `python -m benchmark.run_speed_bench` |
