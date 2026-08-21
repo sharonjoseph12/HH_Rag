@@ -822,7 +822,7 @@ async function submit(text,fromChip,audioBlob){
   const q=text!==undefined?text:$('queryInput').value.trim();
   if(!q&&!audioBlob)return;
   state.busy=true;$('sendBtn').disabled=true;$('reqBadge').textContent='BUSY';
-  if(text!==undefined)$('queryInput').value='';autogrow();
+  $('queryInput').value='';autogrow();
 
   const conv=$('conversation');
   if(conv.querySelector('.empty'))conv.innerHTML='';
