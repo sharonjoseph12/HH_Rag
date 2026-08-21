@@ -10,7 +10,7 @@ and the one-command suite in `benchmark/run_all.py`.
 
 ## 1. System Overview
 
-A single FastAPI service serves **15 Indic languages + English** (750,000 passages,
+A single FastAPI service serves **15 supported languages (English + 14 Indic languages)** (750,000 passages,
 50K per language from `MSMARCO-XI`) with:
 
 - **Sub-50ms speed mode** — deterministic, zero-hallucination answers (SLA-critical).

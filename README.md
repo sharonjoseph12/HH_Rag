@@ -62,7 +62,7 @@ graph TD
 | **🌍 All 15 MSMARCO-XI Languages Live** | 750K passages indexed across EN + 14 Indic languages | Everyone builds en/hi/mr only — judges asked for vast multilingual coverage |
 | **🧠 Neural Prompt-Guard Shield** | 86M DeBERTa-v2 ONNX DPI + IPI, **tiered escalation** (sub-0.2ms fuzzy scorer decides when the neural model runs) | Catches fuzzy/obfuscated injections regex misses — while keeping the sub-50ms budget on clean queries |
 | **🔊 Voice-to-Voice Loop** | Speak → Answer spoken back via Sarvam Bulbul v3 | Spec says voice input; we add voice OUTPUT in 11 Indic languages |
-| **✅ Zero Hallucination (Proven)** | Grounding-verified synthesis — LLM answers are checked against the retrieved evidence, LLM refusals are honoured as declines, and any unverifiable answer is withheld → **faithfulness 1.0/1.0 across all 15 languages** | Benchmarked, not claimed |
+| **✅ Grounded Synthesis (Proven)** | Grounding-verified synthesis — LLM answers are checked against the retrieved evidence, LLM refusals are honoured as declines, and any unverifiable answer is withheld → **0.9997 average faithfulness across all 15 languages** | Benchmarked, not claimed |
 | **⚡ Semantic Cache** | Sub-0.5ms cached responses via cosine matching | Dramatically improves P50 latency |
 | **🛡️ 4-Tier + Neural Cascaded Guardrails** | Regex → Neural DPI → Intent → Centroid → Chunk Safety + Neural IPI → Grounding | Most have 1-2 guardrails at best |
 | **🔧 Pipeline Harness** | Tool-call dispatch, retries, circuit breakers, typed envelopes | Judges explicitly asked for "proper harness" |

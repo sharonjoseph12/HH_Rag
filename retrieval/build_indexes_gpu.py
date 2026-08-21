@@ -1,6 +1,6 @@
 """
-Master Day 2 Index Builder (GPU / CPU):
-1. Batch encodes 150k passages across en, hi, mr using multilingual-e5-small.
+Master index builder (GPU / CPU):
+1. Batch encodes all configured language corpora using multilingual-e5-small.
 2. Computes centroid vectors per language for off-topic guardrail.
 3. Builds FAISS HNSW flat vector index per language.
 4. Builds Indic BM25 sparse indexes.

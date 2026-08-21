@@ -1,7 +1,7 @@
 """
-Parallel BM25-only index builder — fits FastInvertedBM25 for the given languages
-using pure CPU, so the GPU index builder can focus on embedding + FAISS while
-multiple BM25 fits run concurrently across cores.
+BM25-only index builder — fits FastInvertedBM25 for the given languages
+using pure CPU, so the GPU index builder can focus on embedding + FAISS.
+Languages are processed sequentially and existing indexes are skipped.
 
 Usage:
     python -m data_pipeline.build_bm25_only gu kn ml ne or pa sa ta

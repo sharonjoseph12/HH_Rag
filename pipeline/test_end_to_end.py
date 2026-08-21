@@ -3,7 +3,6 @@ End-to-End Pipeline Test — Validates all 4-tier guardrails, cache, harness, an
 """
 
 import asyncio
-import json
 import sys
 import time
 from pathlib import Path
